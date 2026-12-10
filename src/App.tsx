@@ -12,7 +12,8 @@ import {
   PMServiceRecord,
 } from './types/fleet';
 import { exportFullWorkbook, parseExcelWorkbook } from './utils/excelSync';
-import { getUniqueVendors } from './utils/fleetEngine';
+import { getUniqueVendors, computeDashboardMetrics } from './utils/fleetEngine';
+import { SidebarNav } from './components/SidebarNav';
 import { TopNavHeader } from './components/TopNavHeader';
 import { GlobalFilterBar } from './components/GlobalFilterBar';
 import { ExecutiveDashboard } from './components/ExecutiveDashboard';
@@ -71,6 +72,8 @@ export default function App() {
     hasSavedUploadSnapshot
   );
   const [activeTab, setActiveTab] = useState<ActiveTab>('DASHBOARD');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [filters, setFilters] = useState<GlobalFilters>(createDefaultFilters);
   const [highlightedUnitId, setHighlightedUnitId] = useState<string | null>(
     null
@@ -96,6 +99,16 @@ export default function App() {
   };
 
   const vendors = useMemo(() => getUniqueVendors(workbook), [workbook]);
+
+  const sidebarCounts = useMemo(() => {
+    const computed = computeDashboardMetrics(workbook, filters);
+    return {
+      downListUnits: computed.downListUnits.length,
+      documents: workbook.documents.length,
+      pendingPM: workbook.pmServices.filter((p) => p.status === 'PENDING').length,
+      activeBD: workbook.breakdowns.filter((b) => b.status === 'UP').length,
+    };
+  }, [workbook, filters]);
 
   const handleImportExcel = async (file: File) => {
     try {
@@ -289,23 +302,34 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900">
-      <TopNavHeader
+    <div className="min-h-screen flex bg-[#F8FAFC] text-slate-900">
+      <SidebarNav
         activeTab={activeTab}
         onTabChange={setActiveTab}
-        onImportExcel={handleImportExcel}
-        onExportExcel={handleExportExcel}
-        onResetData={handleResetData}
-        hasUploadedSource={hasUploadedSource}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+        counts={sidebarCounts}
       />
 
-      <GlobalFilterBar
-        filters={filters}
-        onChange={setFilters}
-        onResetFilters={() => setFilters(createDefaultFilters())}
-        vendors={vendors}
-        sourceFileName={workbook.sourceFileName}
-      />
+      <div className="flex-1 min-w-0 flex flex-col">
+        <TopNavHeader
+          activeTab={activeTab}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          onImportExcel={handleImportExcel}
+          onExportExcel={handleExportExcel}
+          onResetData={handleResetData}
+          hasUploadedSource={hasUploadedSource}
+        />
+
+        <GlobalFilterBar
+          filters={filters}
+          onChange={setFilters}
+          onResetFilters={() => setFilters(createDefaultFilters())}
+          vendors={vendors}
+          sourceFileName={workbook.sourceFileName}
+        />
 
       {toast && (
         <div
@@ -385,6 +409,7 @@ export default function App() {
           />
         )}
       </main>
+      </div>
     </div>
   );
 }

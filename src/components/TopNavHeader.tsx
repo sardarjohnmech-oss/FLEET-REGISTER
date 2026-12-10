@@ -1,27 +1,27 @@
 import React, { useRef } from 'react';
-import { Download, RotateCcw, Upload } from 'lucide-react';
+import { Download, Menu, RotateCcw, Upload } from 'lucide-react';
 import { ActiveTab } from '../types/fleet';
 
 interface TopNavHeaderProps {
   activeTab: ActiveTab;
-  onTabChange: (tab: ActiveTab) => void;
+  onOpenMobileMenu: () => void;
   onImportExcel: (file: File) => void;
   onExportExcel: () => void;
   onResetData: () => void;
   hasUploadedSource: boolean;
 }
 
-const NAV_TABS: { id: ActiveTab; label: string }[] = [
-  { id: 'DASHBOARD', label: 'Dashboard' },
-  { id: 'DOWN LIST', label: 'Down List' },
-  { id: 'DOCUMENTS', label: 'Documents' },
-  { id: 'MASTER & PM', label: 'Master & PM' },
-  { id: 'BD', label: 'Breakdowns' },
-];
+const TAB_TITLES: Record<ActiveTab, string> = {
+  DASHBOARD: 'Executive Dashboard',
+  'DOWN LIST': 'Down List / Compliance Action List',
+  DOCUMENTS: 'Document Register Editor',
+  'MASTER & PM': 'Master Fleet & PM Service',
+  BD: 'Daily Breakdown Tracker',
+};
 
 export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   activeTab,
-  onTabChange,
+  onOpenMobileMenu,
   onImportExcel,
   onExportExcel,
   onResetData,
@@ -38,48 +38,39 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   };
 
   return (
-    <header className="bg-[#0F5132] text-white border-b border-[#0B3D26] sticky top-0 z-40 no-print">
-      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4 lg:gap-8">
-        {/* Zone 1: Brand wordmark (single line, no clutter) */}
-        <button
-          type="button"
-          onClick={() => onTabChange('DASHBOARD')}
-          className="font-display text-base sm:text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 rounded"
-        >
-          SOHAR FLEETS (PLS00015)
-        </button>
+    <header className="bg-white text-slate-900 border-b border-slate-200 sticky top-0 z-30 no-print">
+      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+        {/* Left: Mobile Menu Button + Breadcrumb / Current Section */}
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={onOpenMobileMenu}
+            aria-label="Open navigation menu"
+            className="lg:hidden p-2 -ml-1.5 text-slate-600 hover:text-[#0F5132] hover:bg-slate-100 rounded-md cursor-pointer"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
 
-        {/* Zone 2: Single-line navigation links */}
-        <nav
-          aria-label="Primary Fleet Modules"
-          className="hidden md:flex items-center gap-6 text-sm font-medium overflow-x-auto"
-        >
-          {NAV_TABS.map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => onTabChange(tab.id)}
-                className={`relative py-4 whitespace-nowrap shrink-0 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 ${
-                  isActive
-                    ? 'text-white font-semibold'
-                    : 'text-emerald-100/80 hover:text-white'
-                }`}
-              >
-                {tab.label}
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute bottom-0 left-0 right-0 h-[3px] bg-white rounded-t-sm"
-                  />
-                )}
-              </button>
-            );
-          })}
-        </nav>
+          <div className="flex items-center gap-2 text-sm min-w-0">
+            <span className="font-display font-bold text-[#0F5132] whitespace-nowrap lg:hidden">
+              SOHAR FLEETS
+            </span>
+            <span className="text-slate-300 lg:hidden" aria-hidden="true">
+              /
+            </span>
+            <span className="hidden lg:inline text-slate-500 font-medium whitespace-nowrap">
+              SOHAR FLEETS (PLS00015)
+            </span>
+            <span className="hidden lg:inline text-slate-300" aria-hidden="true">
+              /
+            </span>
+            <h1 className="font-display font-semibold text-slate-900 truncate whitespace-nowrap">
+              {TAB_TITLES[activeTab]}
+            </h1>
+          </div>
+        </div>
 
-        {/* Zone 3: Workbook actions */}
+        {/* Right: Workbook Actions */}
         <div className="flex items-center gap-2 shrink-0">
           <input
             ref={fileInputRef}
@@ -92,7 +83,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#146C43] hover:bg-[#198754] text-white border border-emerald-500/40 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#0F5132] hover:bg-[#146C43] text-white rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Import .xlsx</span>
@@ -100,7 +91,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
           <button
             type="button"
             onClick={onExportExcel}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white text-[#0F5132] hover:bg-emerald-50 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white text-[#0F5132] border border-slate-300 hover:bg-slate-50 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Export .xlsx</span>
@@ -109,8 +100,12 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
           <button
             type="button"
             onClick={onResetData}
-            title={hasUploadedSource ? 'Reset to Uploaded File' : 'Reset to Sample Workbook'}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-emerald-100 hover:text-white hover:bg-white/10 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            title={
+              hasUploadedSource
+                ? 'Reset to Uploaded File'
+                : 'Reset to Sample Workbook'
+            }
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             <span className="hidden xl:inline">
@@ -119,30 +114,6 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
           </button>
         </div>
       </div>
-
-      {/* Mobile navigation strip */}
-      <nav
-        aria-label="Mobile Fleet Navigation"
-        className="flex md:hidden items-center gap-1 px-3 pb-2 overflow-x-auto border-t border-white/10"
-      >
-        {NAV_TABS.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => onTabChange(tab.id)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors ${
-                isActive
-                  ? 'bg-white text-[#0F5132] font-semibold'
-                  : 'text-emerald-100 hover:bg-white/10'
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </nav>
     </header>
   );
 };
