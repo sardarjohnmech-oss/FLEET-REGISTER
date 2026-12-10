@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { Download, Menu, RotateCcw, Upload } from 'lucide-react';
 import { ActiveTab } from '../types/fleet';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface TopNavHeaderProps {
   activeTab: ActiveTab;
@@ -97,6 +98,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             <span className="hidden sm:inline">Export .xlsx</span>
             <span className="sm:hidden">Export</span>
           </button>
+          <PWAInstallButton />
           <button
             type="button"
             onClick={onResetData}

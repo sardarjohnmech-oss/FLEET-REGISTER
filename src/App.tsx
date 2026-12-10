@@ -21,6 +21,7 @@ import { DownListView } from './components/DownListView';
 import { DocumentRegisterEditor } from './components/DocumentRegisterEditor';
 import { MasterAndPMView } from './components/MasterAndPMView';
 import { BreakdownTrackerView } from './components/BreakdownTrackerView';
+import { OfflineIndicator } from './components/PWAInstallButton';
 
 const STORAGE_ACTIVE_KEY = 'sohar_fleets_active_workbook_v1';
 const STORAGE_UPLOADED_KEY = 'sohar_fleets_uploaded_snapshot_v1';
@@ -410,6 +411,7 @@ export default function App() {
         )}
       </main>
       </div>
+      <OfflineIndicator />
     </div>
   );
 }
