@@ -146,6 +146,18 @@ export function formatDisplayDate(raw: string | undefined | null): string {
   return `${pad2(d)}-${SHORT_MONTHS[m - 1]}-${y}`;
 }
 
+export function formatCompactDate(raw: string | undefined | null): string {
+  if (!raw) return '—';
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === '*' || trimmed.toUpperCase() === 'AV') {
+    return trimmed || '—';
+  }
+  const iso = parseFleetDate(trimmed);
+  if (!iso) return trimmed;
+  const [y, m, d] = iso.split('-').map(Number);
+  return `${pad2(d)}-${SHORT_MONTHS[m - 1]}-${String(y).slice(-2)}`;
+}
+
 export function getMonthBoundaries(month: number, year: number): {
   monthStart: string;
   monthEnd: string;

@@ -7,6 +7,7 @@ import {
 } from '../types/fleet';
 import {
   classifyExpiryDate,
+  formatCompactDate,
   formatDisplayDate,
   MONTH_NAMES,
 } from '../utils/dateUtils';
@@ -195,36 +196,46 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
         </span>
       </div>
 
-      {/* Down List Matrix Table */}
+      {/* Down List Matrix Table - Full Screen Single View */}
       <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-        <div className="overflow-x-auto fleet-scroll max-h-[68vh]">
-          <table className="w-full text-xs border-collapse">
+        <div className="overflow-x-auto lg:overflow-x-visible fleet-scroll max-h-[calc(100vh-225px)] overflow-y-auto">
+          <table className="w-full lg:table-fixed text-[10px] xl:text-[11px] border-collapse">
+            <colgroup>
+              <col className="w-[2.4%]" />
+              <col className="w-[4.8%]" />
+              <col className="w-[5.2%]" />
+              <col className="w-[7.2%]" />
+              <col className="w-[10.4%]" />
+              <col className="w-[6.3%]" />
+              {DOCUMENT_TYPES.map((dt) => (
+                <col key={dt} className="w-[4.9%]" />
+              ))}
+            </colgroup>
             <thead className="sticky top-0 z-20 bg-[#0F5132] text-white">
               <tr>
-                <th className="py-2.5 px-3 text-left font-semibold whitespace-nowrap sticky left-0 bg-[#0F5132] z-30">
-                  SL#
-                </th>
-                <th className="py-2.5 px-3 text-left font-semibold whitespace-nowrap sticky left-10 bg-[#0F5132] z-30">
-                  UNIT NO
-                </th>
-                <th className="py-2.5 px-3 text-left font-semibold whitespace-nowrap">
-                  REG NO
-                </th>
-                <th className="py-2.5 px-3 text-left font-semibold whitespace-nowrap">
-                  CATEGORY
-                </th>
-                <th className="py-2.5 px-3 text-left font-semibold whitespace-nowrap">
+                <th className="py-2 px-1 text-center font-semibold">SL#</th>
+                <th className="py-2 px-1.5 text-left font-semibold">UNIT NO</th>
+                <th className="py-2 px-1.5 text-left font-semibold">REG NO</th>
+                <th className="py-2 px-1.5 text-left font-semibold">CATEGORY</th>
+                <th className="py-2 px-1.5 text-left font-semibold">
                   DESCRIPTION
                 </th>
-                <th className="py-2.5 px-3 text-left font-semibold whitespace-nowrap">
-                  VENDOR
-                </th>
+                <th className="py-2 px-1.5 text-left font-semibold">VENDOR</th>
                 {DOCUMENT_TYPES.map((dt) => (
                   <th
                     key={dt}
-                    className="py-2.5 px-2.5 text-center font-semibold whitespace-nowrap border-l border-emerald-800/40"
+                    className="py-2 px-0.5 text-center font-semibold leading-tight break-words text-[9px] xl:text-[10px] border-l border-emerald-800/40"
+                    title={dt}
                   >
-                    {dt}
+                    {dt === 'SPEEDLIMIT'
+                      ? 'SPEED LIMIT'
+                      : dt === 'CALIBRATION'
+                        ? 'CALIB.'
+                        : dt === 'CALIBRATION2'
+                          ? 'CALIB. 2'
+                          : dt === 'CIVIL DEFENCE'
+                            ? 'CIVIL DEF.'
+                            : dt}
                   </th>
                 ))}
               </tr>
@@ -243,25 +254,31 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
               ) : (
                 metrics.downListUnits.map((u, idx) => (
                   <tr key={u.docRecord.id} className="hover:bg-slate-50">
-                    <td className="py-2 px-3 font-mono-tabular text-slate-500 sticky left-0 bg-white z-10 border-r border-slate-100">
+                    <td className="py-1.5 px-1 text-center font-mono-tabular text-slate-500">
                       {idx + 1}
                     </td>
-                    <td className="py-2 px-3 font-mono-tabular font-semibold text-slate-900 whitespace-nowrap sticky left-10 bg-white z-10 border-r border-slate-200">
+                    <td className="py-1.5 px-1.5 font-mono-tabular font-semibold text-slate-900 truncate">
                       {u.docRecord.unitNumber}
                     </td>
-                    <td className="py-2 px-3 font-mono-tabular text-slate-700 whitespace-nowrap">
+                    <td className="py-1.5 px-1.5 font-mono-tabular text-slate-700 truncate">
                       {u.docRecord.regNo}
                     </td>
-                    <td className="py-2 px-3 text-slate-600 whitespace-nowrap">
+                    <td
+                      className="py-1.5 px-1.5 text-slate-600 truncate"
+                      title={u.resolvedCategory}
+                    >
                       {u.resolvedCategory}
                     </td>
                     <td
-                      className="py-2 px-3 text-slate-800 max-w-[220px] truncate"
+                      className="py-1.5 px-1.5 text-slate-800 truncate"
                       title={u.docRecord.description}
                     >
                       {u.docRecord.description}
                     </td>
-                    <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
+                    <td
+                      className="py-1.5 px-1.5 text-slate-700 truncate"
+                      title={u.resolvedVendor}
+                    >
                       {u.resolvedVendor}
                     </td>
                     {DOCUMENT_TYPES.map((dt) => {
@@ -284,7 +301,7 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
                           return (
                             <td
                               key={dt}
-                              className="py-2 px-2.5 text-center text-slate-300 border-l border-slate-100"
+                              className="py-1.5 px-0.5 text-center text-slate-300 border-l border-slate-100"
                             >
                               *
                             </td>
@@ -294,9 +311,10 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
                         return (
                           <td
                             key={dt}
-                            className={`py-2 px-2.5 text-center font-mono-tabular font-semibold whitespace-nowrap border-l border-slate-100 ${badge.bg} ${badge.text}`}
+                            title={`${dt}: ${formatDisplayDate(raw)} (${bucket})`}
+                            className={`py-1.5 px-0.5 text-center font-mono-tabular font-semibold whitespace-nowrap border-l border-slate-100 ${badge.bg} ${badge.text}`}
                           >
-                            {formatDisplayDate(raw)}
+                            {formatCompactDate(raw)}
                           </td>
                         );
                       }
@@ -306,7 +324,7 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
                         return (
                           <td
                             key={dt}
-                            className="py-2 px-2.5 text-center text-slate-400 border-l border-slate-100"
+                            className="py-1.5 px-0.5 text-center text-slate-400 border-l border-slate-100"
                           >
                             {raw || '*'}
                           </td>
@@ -316,10 +334,10 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
                       return (
                         <td
                           key={dt}
-                          className={`py-2 px-2.5 text-center font-mono-tabular font-medium whitespace-nowrap border-l border-slate-100 ${badge.bg} ${badge.text}`}
-                          title={`${dt}: ${bucket}`}
+                          className={`py-1.5 px-0.5 text-center font-mono-tabular font-medium whitespace-nowrap border-l border-slate-100 ${badge.bg} ${badge.text}`}
+                          title={`${dt}: ${formatDisplayDate(raw)} (${bucket})`}
                         >
-                          {formatDisplayDate(raw)}
+                          {formatCompactDate(raw)}
                         </td>
                       );
                     })}

@@ -1,5 +1,5 @@
-import React, { useRef } from 'react';
-import { Download, Menu, RotateCcw, Upload } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Download, Menu, RefreshCw, RotateCcw, Upload } from 'lucide-react';
 import { ActiveTab } from '../types/fleet';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -8,6 +8,7 @@ interface TopNavHeaderProps {
   onOpenMobileMenu: () => void;
   onImportExcel: (file: File) => void;
   onExportExcel: () => void;
+  onRefresh: () => void;
   onResetData: () => void;
   hasUploadedSource: boolean;
 }
@@ -25,10 +26,12 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   onOpenMobileMenu,
   onImportExcel,
   onExportExcel,
+  onRefresh,
   onResetData,
   hasUploadedSource,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isSpinning, setIsSpinning] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -38,9 +41,15 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
     }
   };
 
+  const handleRefreshClick = () => {
+    setIsSpinning(true);
+    onRefresh();
+    setTimeout(() => setIsSpinning(false), 500);
+  };
+
   return (
     <header className="bg-white text-slate-900 border-b border-slate-200 sticky top-0 z-30 no-print">
-      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <div className="w-full px-3 sm:px-5 h-14 flex items-center justify-between gap-3">
         {/* Left: Mobile Menu Button + Breadcrumb / Current Section */}
         <div className="flex items-center gap-3 min-w-0">
           <button
@@ -71,8 +80,8 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
           </div>
         </div>
 
-        {/* Right: Workbook Actions */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Right: Refresh + Workbook Actions */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <input
             ref={fileInputRef}
             type="file"
@@ -81,6 +90,20 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             className="hidden"
             aria-label="Import Excel or CSV file"
           />
+          <button
+            type="button"
+            onClick={handleRefreshClick}
+            title="Refresh dashboard, tables, and recalculated metrics"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 text-[#0F5132] transition-transform duration-500 ${
+                isSpinning ? 'rotate-360' : ''
+              }`}
+              aria-hidden="true"
+            />
+            <span className="hidden sm:inline">Refresh</span>
+          </button>
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}

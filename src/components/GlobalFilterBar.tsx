@@ -44,7 +44,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
       aria-label="Global Fleet Filters"
       className="bg-white border-b border-slate-200 lg:sticky lg:top-14 z-30 no-print"
     >
-      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-3">
+      <div className="w-full px-3 sm:px-5 py-3">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5 items-end">
           {/* Month */}
           <div className="flex flex-col gap-1">

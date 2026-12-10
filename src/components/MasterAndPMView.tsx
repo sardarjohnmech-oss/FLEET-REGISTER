@@ -214,38 +214,40 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
       {/* MASTER LIST TABLE */}
       {subTab === 'MASTER' && (
         <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-          <div className="overflow-x-auto fleet-scroll max-h-[68vh]">
-            <table className="w-full text-xs border-collapse">
+          <div className="overflow-x-auto lg:overflow-x-visible fleet-scroll max-h-[calc(100vh-225px)] overflow-y-auto">
+            <table className="w-full lg:table-fixed text-[11px] border-collapse">
+              <colgroup>
+                <col className="w-[3.2%]" />
+                <col className="w-[8.5%]" />
+                <col className="w-[6.0%]" />
+                <col className="w-[6.0%]" />
+                <col className="w-[13.5%]" />
+                <col className="w-[10.5%]" />
+                <col className="w-[5.0%]" />
+                <col className="w-[5.3%]" />
+                <col className="w-[5.8%]" />
+                <col className="w-[7.5%]" />
+                <col className="w-[6.5%]" />
+                <col className="w-[7.5%]" />
+                <col className="w-[7.2%]" />
+                <col className="w-[7.5%]" />
+              </colgroup>
               <thead className="sticky top-0 z-20 bg-[#0F5132] text-white">
                 <tr>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap">Sl.No</th>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap">Company</th>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap sticky left-0 bg-[#0F5132] z-30">
-                    Unit Number
-                  </th>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap">REG#</th>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap">
-                    Description
-                  </th>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap">Category</th>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap">
-                    P&amp;E/NON P&amp;E
-                  </th>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap">Status</th>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap">
-                    Branch Plant
-                  </th>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap">Project</th>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap">
-                    AV Location
-                  </th>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap">
-                    1st Confirmed By
-                  </th>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap">
-                    2nd Confirmed By
-                  </th>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap">Remark</th>
+                  <th className="py-2 px-1.5 text-center">Sl.</th>
+                  <th className="py-2 px-1.5 text-left">Company</th>
+                  <th className="py-2 px-1.5 text-left">Unit No</th>
+                  <th className="py-2 px-1.5 text-left">REG#</th>
+                  <th className="py-2 px-1.5 text-left">Description</th>
+                  <th className="py-2 px-1.5 text-left">Category</th>
+                  <th className="py-2 px-1.5 text-left leading-tight">Type</th>
+                  <th className="py-2 px-1.5 text-left">Status</th>
+                  <th className="py-2 px-1.5 text-left leading-tight">Branch</th>
+                  <th className="py-2 px-1.5 text-left">Project</th>
+                  <th className="py-2 px-1.5 text-left leading-tight">AV Loc</th>
+                  <th className="py-2 px-1.5 text-left leading-tight">1st Conf.</th>
+                  <th className="py-2 px-1.5 text-left leading-tight">2nd Conf.</th>
+                  <th className="py-2 px-1.5 text-left">Remark</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
@@ -258,31 +260,31 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                 ) : (
                   filteredMaster.map((m) => (
                     <tr key={m.id} className="hover:bg-slate-50">
-                      <td className="py-2 px-3 font-mono-tabular text-slate-500">
+                      <td className="py-1.5 px-1.5 text-center font-mono-tabular text-slate-500">
                         {m.slNo}
                       </td>
-                      <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
+                      <td className="py-1.5 px-1.5 text-slate-700 truncate" title={m.company}>
                         {m.company}
                       </td>
-                      <td className="py-2 px-3 font-mono-tabular font-semibold text-slate-900 whitespace-nowrap sticky left-0 bg-white z-10 border-r border-slate-200">
+                      <td className="py-1.5 px-1.5 font-mono-tabular font-semibold text-slate-900 truncate">
                         {m.unitNumber}
                       </td>
-                      <td className="py-2 px-3 font-mono-tabular text-slate-700 whitespace-nowrap">
+                      <td className="py-1.5 px-1.5 font-mono-tabular text-slate-700 truncate">
                         {m.regNo}
                       </td>
                       <td
-                        className="py-2 px-3 text-slate-800 max-w-[220px] truncate"
+                        className="py-1.5 px-1.5 text-slate-800 truncate"
                         title={m.description}
                       >
                         {m.description}
                       </td>
-                      <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
+                      <td className="py-1.5 px-1.5 text-slate-700 truncate" title={m.category}>
                         {m.category}
                       </td>
-                      <td className="py-2 px-3 whitespace-nowrap font-medium text-slate-700">
+                      <td className="py-1.5 px-1.5 font-medium text-slate-700 truncate">
                         {m.equipmentType}
                       </td>
-                      <td className="py-2 px-3 whitespace-nowrap">
+                      <td className="py-1.5 px-1">
                         <select
                           aria-label={`Equipment Status for ${m.unitNumber}`}
                           value={m.equipmentStatus}
@@ -291,7 +293,7 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                               equipmentStatus: e.target.value,
                             })
                           }
-                          className={`px-2 py-0.5 text-xs font-semibold rounded border focus:outline-none ${
+                          className={`w-full px-1 py-0.5 text-[11px] font-semibold rounded border focus:outline-none ${
                             m.equipmentStatus === 'BD'
                               ? 'bg-[#FEF2F2] text-[#DC2626] border-red-200'
                               : m.equipmentStatus === 'DS'
@@ -304,10 +306,10 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                           <option value="DS">DS</option>
                         </select>
                       </td>
-                      <td className="py-2 px-3 font-mono-tabular text-slate-600 whitespace-nowrap">
+                      <td className="py-1.5 px-1.5 font-mono-tabular text-slate-600 truncate">
                         {m.branchPlant}
                       </td>
-                      <td className="py-2 px-3 whitespace-nowrap">
+                      <td className="py-1.5 px-1">
                         <input
                           type="text"
                           value={m.project}
@@ -315,10 +317,10 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                             onUpdateMasterUnit(m.id, { project: e.target.value })
                           }
                           aria-label={`Project for ${m.unitNumber}`}
-                          className="w-28 px-2 py-1 text-xs bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#146C43] rounded focus:outline-none"
+                          className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#146C43] rounded focus:outline-none truncate"
                         />
                       </td>
-                      <td className="py-2 px-3 whitespace-nowrap">
+                      <td className="py-1.5 px-1">
                         <input
                           type="text"
                           value={m.avLocation}
@@ -326,10 +328,10 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                             onUpdateMasterUnit(m.id, { avLocation: e.target.value })
                           }
                           aria-label={`AV Location for ${m.unitNumber}`}
-                          className="w-24 px-2 py-1 text-xs bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#146C43] rounded focus:outline-none"
+                          className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#146C43] rounded focus:outline-none truncate"
                         />
                       </td>
-                      <td className="py-2 px-3 whitespace-nowrap">
+                      <td className="py-1.5 px-1">
                         <input
                           type="text"
                           value={m.firstConfirmedBy}
@@ -339,10 +341,10 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                             })
                           }
                           aria-label={`1st Confirmed By for ${m.unitNumber}`}
-                          className="w-28 px-2 py-1 text-xs bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#146C43] rounded focus:outline-none"
+                          className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#146C43] rounded focus:outline-none truncate"
                         />
                       </td>
-                      <td className="py-2 px-3 whitespace-nowrap">
+                      <td className="py-1.5 px-1">
                         <input
                           type="text"
                           value={m.secondConfirmedBy}
@@ -352,19 +354,19 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                             })
                           }
                           aria-label={`2nd Confirmed By for ${m.unitNumber}`}
-                          className="w-24 px-2 py-1 text-xs bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#146C43] rounded focus:outline-none"
+                          className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#146C43] rounded focus:outline-none truncate"
                         />
                       </td>
-                      <td className="py-2 px-3 whitespace-nowrap">
+                      <td className="py-1.5 px-1">
                         <input
                           type="text"
                           value={m.remark}
-                          placeholder="Add remark..."
+                          placeholder="Remark..."
                           onChange={(e) =>
                             onUpdateMasterUnit(m.id, { remark: e.target.value })
                           }
                           aria-label={`Remark for ${m.unitNumber}`}
-                          className="w-36 px-2 py-1 text-xs bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#146C43] rounded focus:outline-none"
+                          className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#146C43] rounded focus:outline-none truncate"
                         />
                       </td>
                     </tr>
@@ -379,37 +381,40 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
       {/* PM SERVICE TABLE */}
       {subTab === 'PM' && (
         <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-          <div className="overflow-x-auto fleet-scroll max-h-[68vh]">
-            <table className="w-full text-xs border-collapse">
+          <div className="overflow-x-auto lg:overflow-x-visible fleet-scroll max-h-[calc(100vh-250px)] overflow-y-auto">
+            <table className="w-full lg:table-fixed text-[11px] border-collapse">
+              <colgroup>
+                <col className="w-[3.5%]" />
+                <col className="w-[7.0%]" />
+                <col className="w-[16.5%]" />
+                <col className="w-[4.5%]" />
+                <col className="w-[6.5%]" />
+                <col className="w-[8.0%]" />
+                <col className="w-[10.5%]" />
+                <col className="w-[10.5%]" />
+                <col className="w-[11.5%]" />
+                <col className="w-[9.5%]" />
+                <col className="w-[12.0%]" />
+              </colgroup>
               <thead className="sticky top-0 z-20 bg-[#0F5132] text-white">
                 <tr>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap">Sl.No</th>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap sticky left-0 bg-[#0F5132] z-30">
-                    Unit Number
+                  <th className="py-2 px-1.5 text-center">Sl.</th>
+                  <th className="py-2 px-1.5 text-left">Unit No</th>
+                  <th className="py-2 px-1.5 text-left">Description</th>
+                  <th className="py-2 px-1.5 text-left leading-tight">Eqpt</th>
+                  <th className="py-2 px-1.5 text-left leading-tight">AV Loc</th>
+                  <th className="py-2 px-1.5 text-left leading-tight">2nd Conf.</th>
+                  <th className="py-2 px-1.5 text-left leading-tight">
+                    Last PM Date
                   </th>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap">
-                    Description
+                  <th className="py-2 px-1.5 text-left leading-tight">
+                    Next PM Date
                   </th>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap">
-                    Eqpt Status
+                  <th className="py-2 px-1.5 text-left leading-tight">
+                    PM Type
                   </th>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap">
-                    AV Location
-                  </th>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap">
-                    2nd Confirmed By
-                  </th>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap">
-                    Last PM Service Date
-                  </th>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap">
-                    NEXT PM Service Date
-                  </th>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap">
-                    Type of Next PM
-                  </th>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap">Status</th>
-                  <th className="py-2.5 px-3 text-left whitespace-nowrap">Remark</th>
+                  <th className="py-2 px-1.5 text-left">Status</th>
+                  <th className="py-2 px-1.5 text-left">Remark</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
@@ -424,28 +429,28 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                     const isPending = pm.status === 'PENDING';
                     return (
                       <tr key={pm.id} className="hover:bg-slate-50">
-                        <td className="py-2 px-3 font-mono-tabular text-slate-500">
+                        <td className="py-1.5 px-1.5 text-center font-mono-tabular text-slate-500">
                           {pm.slNo}
                         </td>
-                        <td className="py-2 px-3 font-mono-tabular font-semibold text-slate-900 whitespace-nowrap sticky left-0 bg-white z-10 border-r border-slate-200">
+                        <td className="py-1.5 px-1.5 font-mono-tabular font-semibold text-slate-900 truncate">
                           {pm.unitNumber}
                         </td>
                         <td
-                          className="py-2 px-3 text-slate-800 max-w-[220px] truncate"
+                          className="py-1.5 px-1.5 text-slate-800 truncate"
                           title={pm.description}
                         >
                           {pm.description}
                         </td>
-                        <td className="py-2 px-3 text-slate-700">
+                        <td className="py-1.5 px-1.5 text-slate-700 truncate">
                           {pm.equipmentStatus}
                         </td>
-                        <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
+                        <td className="py-1.5 px-1.5 text-slate-700 truncate">
                           {pm.avLocation}
                         </td>
-                        <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
+                        <td className="py-1.5 px-1.5 text-slate-700 truncate">
                           {pm.secondConfirmedBy}
                         </td>
-                        <td className="py-2 px-3 whitespace-nowrap">
+                        <td className="py-1.5 px-1">
                           <input
                             type="date"
                             value={pm.lastPmDate}
@@ -455,10 +460,10 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                               })
                             }
                             aria-label={`Last PM Date for ${pm.unitNumber}`}
-                            className="h-7 px-1.5 text-xs font-mono-tabular border border-slate-200 rounded focus:outline-none focus:border-[#146C43]"
+                            className="w-full min-w-0 h-7 px-1 text-[11px] font-mono-tabular border border-slate-200 rounded focus:outline-none focus:border-[#146C43]"
                           />
                         </td>
-                        <td className="py-2 px-3 whitespace-nowrap">
+                        <td className="py-1.5 px-1">
                           <input
                             type="date"
                             value={pm.nextPmDate}
@@ -468,14 +473,14 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                               })
                             }
                             aria-label={`Next PM Date for ${pm.unitNumber}`}
-                            className={`h-7 px-1.5 text-xs font-mono-tabular border rounded focus:outline-none focus:border-[#146C43] ${
+                            className={`w-full min-w-0 h-7 px-1 text-[11px] font-mono-tabular border rounded focus:outline-none focus:border-[#146C43] ${
                               isPending
                                 ? 'bg-[#FEF2F2] border-red-200 text-[#DC2626] font-semibold'
                                 : 'border-slate-200 text-slate-800'
                             }`}
                           />
                         </td>
-                        <td className="py-2 px-3 whitespace-nowrap">
+                        <td className="py-1.5 px-1">
                           <select
                             aria-label={`PM Type for ${pm.unitNumber}`}
                             value={pm.nextPmType}
@@ -484,7 +489,7 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                                 nextPmType: e.target.value,
                               })
                             }
-                            className="h-7 px-1.5 text-xs border border-slate-200 rounded bg-white focus:outline-none focus:border-[#146C43]"
+                            className="w-full min-w-0 h-7 px-1 text-[11px] border border-slate-200 rounded bg-white focus:outline-none focus:border-[#146C43]"
                           >
                             {PM_TYPES.map((t) => (
                               <option key={t} value={t}>
@@ -493,7 +498,7 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                             ))}
                           </select>
                         </td>
-                        <td className="py-2 px-3 whitespace-nowrap">
+                        <td className="py-1.5 px-1">
                           <button
                             type="button"
                             onClick={() =>
@@ -501,7 +506,7 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                                 status: isPending ? 'COMPLETED' : 'PENDING',
                               })
                             }
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-full border transition-colors cursor-pointer ${
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-full border transition-colors cursor-pointer ${
                               isPending
                                 ? 'bg-[#FEF2F2] text-[#DC2626] border-red-200 hover:bg-red-100'
                                 : 'bg-[#F0FDF4] text-[#16A34A] border-emerald-200 hover:bg-emerald-100'
@@ -509,23 +514,23 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                             title="Click to toggle PENDING / COMPLETED"
                           >
                             {isPending ? (
-                              <Clock className="w-3 h-3" aria-hidden="true" />
+                              <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
                             ) : (
-                              <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                              <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
                             )}
-                            <span>{pm.status}</span>
+                            <span className="truncate">{pm.status}</span>
                           </button>
                         </td>
-                        <td className="py-2 px-3 whitespace-nowrap">
+                        <td className="py-1.5 px-1">
                           <input
                             type="text"
                             value={pm.remark}
-                            placeholder="Add remark..."
+                            placeholder="Remark..."
                             onChange={(e) =>
                               onUpdatePMService(pm.id, { remark: e.target.value })
                             }
                             aria-label={`PM Remark for ${pm.unitNumber}`}
-                            className="w-44 px-2 py-1 text-xs bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#146C43] rounded focus:outline-none"
+                            className="w-full min-w-0 px-1.5 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#146C43] rounded focus:outline-none truncate"
                           />
                         </td>
                       </tr>

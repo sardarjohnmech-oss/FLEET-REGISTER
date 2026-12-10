@@ -169,6 +169,24 @@ export default function App() {
     showToast('success', 'Reset workbook to initial Sohar Fleets sample data.');
   };
 
+  const handleRefreshData = () => {
+    try {
+      const raw = localStorage.getItem(STORAGE_ACTIVE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as FleetWorkbookData;
+        if (parsed && Array.isArray(parsed.masterList) && Array.isArray(parsed.documents)) {
+          setWorkbook({ ...parsed });
+        }
+      } else {
+        setWorkbook((prev) => ({ ...prev }));
+      }
+    } catch {
+      setWorkbook((prev) => ({ ...prev }));
+    }
+    setHighlightedUnitId(null);
+    showToast('success', 'Dashboard and all fleet tables refreshed.');
+  };
+
   const handleJumpToEditUnit = (unitId: string) => {
     setHighlightedUnitId(unitId);
     setActiveTab('DOCUMENTS');
@@ -320,6 +338,7 @@ export default function App() {
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           onImportExcel={handleImportExcel}
           onExportExcel={handleExportExcel}
+          onRefresh={handleRefreshData}
           onResetData={handleResetData}
           hasUploadedSource={hasUploadedSource}
         />
@@ -363,7 +382,7 @@ export default function App() {
         </div>
       )}
 
-      <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-6">
+      <main className="flex-1 w-full px-3 sm:px-5 py-5">
         {activeTab === 'DASHBOARD' && (
           <ExecutiveDashboard
             data={workbook}

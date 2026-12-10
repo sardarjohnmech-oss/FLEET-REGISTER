@@ -198,7 +198,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
       {/* Desktop Sticky Sidebar */}
       <aside
         className={`hidden lg:flex flex-col shrink-0 sticky top-0 h-screen z-40 border-r border-[#0B3D26] transition-[width] duration-150 no-print ${
-          collapsed ? 'w-16' : 'w-60'
+          collapsed ? 'w-16' : 'w-52'
         }`}
       >
         {renderNavContent(false)}

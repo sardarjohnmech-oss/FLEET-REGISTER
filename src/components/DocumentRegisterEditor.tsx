@@ -9,6 +9,7 @@ import {
 } from '../types/fleet';
 import {
   classifyExpiryDate,
+  formatCompactDate,
   formatDisplayDate,
   parseFleetDate,
 } from '../utils/dateUtils';
@@ -143,31 +144,42 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
       </div>
 
       <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-        <div className="overflow-x-auto fleet-scroll max-h-[70vh]">
-          <table className="w-full text-xs border-collapse">
+        <div className="overflow-x-auto lg:overflow-x-visible fleet-scroll max-h-[calc(100vh-215px)] overflow-y-auto">
+          <table className="w-full lg:table-fixed text-[10px] xl:text-[11px] border-collapse">
+            <colgroup>
+              <col className="w-[2.5%]" />
+              <col className="w-[7.0%]" />
+              <col className="w-[5.2%]" />
+              <col className="w-[5.5%]" />
+              <col className="w-[12.2%]" />
+              {DOCUMENT_TYPES.map((dt) => (
+                <col key={dt} className="w-[5.2%]" />
+              ))}
+            </colgroup>
             <thead className="sticky top-0 z-20 bg-[#0F5132] text-white">
               <tr>
-                <th className="py-2.5 px-3 text-left font-semibold whitespace-nowrap">
-                  Sl.No
-                </th>
-                <th className="py-2.5 px-3 text-left font-semibold whitespace-nowrap">
-                  Company
-                </th>
-                <th className="py-2.5 px-3 text-left font-semibold whitespace-nowrap sticky left-0 bg-[#0F5132] z-30">
-                  Unit Number
-                </th>
-                <th className="py-2.5 px-3 text-left font-semibold whitespace-nowrap">
-                  REG#
-                </th>
-                <th className="py-2.5 px-3 text-left font-semibold whitespace-nowrap">
+                <th className="py-2 px-1 text-center font-semibold">Sl.</th>
+                <th className="py-2 px-1.5 text-left font-semibold">Company</th>
+                <th className="py-2 px-1.5 text-left font-semibold">Unit No</th>
+                <th className="py-2 px-1.5 text-left font-semibold">REG#</th>
+                <th className="py-2 px-1.5 text-left font-semibold">
                   Description
                 </th>
                 {DOCUMENT_TYPES.map((dt) => (
                   <th
                     key={dt}
-                    className="py-2.5 px-2.5 text-center font-semibold whitespace-nowrap border-l border-emerald-800/40"
+                    className="py-2 px-0.5 text-center font-semibold leading-tight break-words text-[9px] xl:text-[10px] border-l border-emerald-800/40"
+                    title={dt}
                   >
-                    {dt}
+                    {dt === 'SPEEDLIMIT'
+                      ? 'SPEED LIMIT'
+                      : dt === 'CALIBRATION'
+                        ? 'CALIB.'
+                        : dt === 'CALIBRATION2'
+                          ? 'CALIB. 2'
+                          : dt === 'CIVIL DEFENCE'
+                            ? 'CIVIL DEF.'
+                            : dt}
                   </th>
                 ))}
               </tr>
@@ -198,20 +210,23 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                           : 'hover:bg-slate-50'
                       }`}
                     >
-                      <td className="py-2 px-3 font-mono-tabular text-slate-500">
+                      <td className="py-1.5 px-1 text-center font-mono-tabular text-slate-500">
                         {rec.slNo}
                       </td>
-                      <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
+                      <td
+                        className="py-1.5 px-1.5 text-slate-700 truncate"
+                        title={u.resolvedVendor}
+                      >
                         {u.resolvedVendor}
                       </td>
-                      <td className="py-2 px-3 font-mono-tabular font-semibold text-slate-900 whitespace-nowrap sticky left-0 bg-white z-10 border-r border-slate-200">
+                      <td className="py-1.5 px-1.5 font-mono-tabular font-semibold text-slate-900 truncate">
                         {rec.unitNumber}
                       </td>
-                      <td className="py-2 px-3 font-mono-tabular text-slate-700 whitespace-nowrap">
+                      <td className="py-1.5 px-1.5 font-mono-tabular text-slate-700 truncate">
                         {rec.regNo}
                       </td>
                       <td
-                        className="py-2 px-3 text-slate-800 max-w-[220px] truncate"
+                        className="py-1.5 px-1.5 text-slate-800 truncate"
                         title={rec.description}
                       >
                         {rec.description}
@@ -228,13 +243,30 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                         );
                         const badge = bucket ? getBucketBadgeClasses(bucket) : null;
 
-                        if (isEditing) {
-                          return (
-                            <td
-                              key={dt}
-                              className="p-1 border-l border-slate-200 bg-white min-w-[185px]"
-                            >
-                              <div className="flex items-center gap-1">
+                        return (
+                          <td
+                            key={dt}
+                            onClick={() => {
+                              if (!isEditing) startEditing(rec.id, dt, raw);
+                            }}
+                            title={
+                              bucket
+                                ? `${dt}: ${formatDisplayDate(raw)} — Click to edit`
+                                : 'Click to edit expiry date'
+                            }
+                            className={`relative py-1.5 px-0.5 text-center font-mono-tabular whitespace-nowrap border-l border-slate-100 cursor-pointer transition-colors hover:ring-1 hover:ring-inset hover:ring-[#146C43] ${
+                              badge
+                                ? `${badge.bg} ${badge.text} font-medium`
+                                : 'text-slate-400'
+                            }`}
+                          >
+                            {bucket ? formatCompactDate(raw) : raw || '*'}
+
+                            {isEditing && (
+                              <div
+                                onClick={(e) => e.stopPropagation()}
+                                className="absolute right-0 top-full mt-1 z-40 bg-white border border-[#146C43] rounded-md shadow-lg p-1.5 flex items-center gap-1 min-w-[205px]"
+                              >
                                 <input
                                   type="date"
                                   autoFocus
@@ -244,7 +276,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                                     if (e.key === 'Enter') commitEdit();
                                     if (e.key === 'Escape') setEditingCell(null);
                                   }}
-                                  className="h-7 px-1.5 text-xs border border-[#146C43] rounded font-mono-tabular focus:outline-none"
+                                  className="h-7 px-1.5 text-xs border border-slate-300 rounded font-mono-tabular text-slate-900 focus:outline-none focus:border-[#146C43]"
                                 />
                                 <button
                                   type="button"
@@ -279,22 +311,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                                   <X className="w-3 h-3" />
                                 </button>
                               </div>
-                            </td>
-                          );
-                        }
-
-                        return (
-                          <td
-                            key={dt}
-                            onClick={() => startEditing(rec.id, dt, raw)}
-                            title="Click to edit expiry date"
-                            className={`py-2 px-2.5 text-center font-mono-tabular whitespace-nowrap border-l border-slate-100 cursor-pointer transition-colors hover:ring-1 hover:ring-inset hover:ring-[#146C43] ${
-                              badge
-                                ? `${badge.bg} ${badge.text} font-medium`
-                                : 'text-slate-400'
-                            }`}
-                          >
-                            {bucket ? formatDisplayDate(raw) : raw || '*'}
+                            )}
                           </td>
                         );
                       })}

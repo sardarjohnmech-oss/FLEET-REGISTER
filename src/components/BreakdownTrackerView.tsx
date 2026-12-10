@@ -9,6 +9,7 @@ import {
 } from '../types/fleet';
 import {
   calculateDaysInclusive,
+  formatCompactDate,
   formatDisplayDate,
   toISODate,
 } from '../utils/dateUtils';
@@ -254,39 +255,44 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
         </div>
       </div>
 
-      {/* Breakdown Table */}
+      {/* Breakdown Table - Full Screen Single View */}
       <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-        <div className="overflow-x-auto fleet-scroll max-h-[64vh]">
-          <table className="w-full text-xs border-collapse">
+        <div className="overflow-x-auto lg:overflow-x-visible fleet-scroll max-h-[calc(100vh-260px)] overflow-y-auto">
+          <table className="w-full lg:table-fixed text-[11px] border-collapse">
+            <colgroup>
+              <col className="w-[3.2%]" />
+              <col className="w-[6.8%]" />
+              <col className="w-[14.5%]" />
+              <col className="w-[5.5%]" />
+              <col className="w-[17.5%]" />
+              <col className="w-[7.5%]" />
+              <col className="w-[7.5%]" />
+              <col className="w-[6.5%]" />
+              <col className="w-[6.0%]" />
+              <col className="w-[7.5%]" />
+              <col className="w-[5.0%]" />
+              <col className="w-[6.5%]" />
+              <col className="w-[6.0%]" />
+            </colgroup>
             <thead className="sticky top-0 z-20 bg-[#0F5132] text-white">
               <tr>
-                <th className="py-2.5 px-3 text-left whitespace-nowrap">Sr No</th>
-                <th className="py-2.5 px-3 text-left whitespace-nowrap sticky left-0 bg-[#0F5132] z-30">
-                  Fleet Code
+                <th className="py-2 px-1.5 text-center">Sr</th>
+                <th className="py-2 px-1.5 text-left leading-tight">Fleet Code</th>
+                <th className="py-2 px-1.5 text-left">Make / Model</th>
+                <th className="py-2 px-1.5 text-left">Type</th>
+                <th className="py-2 px-1.5 text-left">Repair Description</th>
+                <th className="py-2 px-1.5 text-left leading-tight">Date B/D</th>
+                <th className="py-2 px-1.5 text-left leading-tight">Date In</th>
+                <th className="py-2 px-1.5 text-left leading-tight">Location</th>
+                <th className="py-2 px-1.5 text-left">Status</th>
+                <th className="py-2 px-1.5 text-left leading-tight">
+                  Closed Date
                 </th>
-                <th className="py-2.5 px-3 text-left whitespace-nowrap">
-                  Make / Model
+                <th className="py-2 px-1.5 text-right leading-tight">
+                  Days
                 </th>
-                <th className="py-2.5 px-3 text-left whitespace-nowrap">
-                  Repair Type
-                </th>
-                <th className="py-2.5 px-3 text-left whitespace-nowrap">
-                  Repair Description
-                </th>
-                <th className="py-2.5 px-3 text-left whitespace-nowrap">Date B/D</th>
-                <th className="py-2.5 px-3 text-left whitespace-nowrap">Date In</th>
-                <th className="py-2.5 px-3 text-left whitespace-nowrap">
-                  Repair Location
-                </th>
-                <th className="py-2.5 px-3 text-left whitespace-nowrap">Status</th>
-                <th className="py-2.5 px-3 text-left whitespace-nowrap">
-                  B/D Closed Date
-                </th>
-                <th className="py-2.5 px-3 text-right whitespace-nowrap">
-                  Total B/D Days
-                </th>
-                <th className="py-2.5 px-3 text-left whitespace-nowrap">BR Number</th>
-                <th className="py-2.5 px-3 text-right whitespace-nowrap">Action</th>
+                <th className="py-2 px-1.5 text-left leading-tight">BR No</th>
+                <th className="py-2 px-1.5 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
@@ -301,66 +307,78 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
                   const isUP = bd.status === 'UP';
                   return (
                     <tr key={bd.id} className="hover:bg-slate-50">
-                      <td className="py-2 px-3 font-mono-tabular text-slate-500">
+                      <td className="py-1.5 px-1.5 text-center font-mono-tabular text-slate-500">
                         {bd.srNo}
                       </td>
-                      <td className="py-2 px-3 font-mono-tabular font-semibold text-slate-900 whitespace-nowrap sticky left-0 bg-white z-10 border-r border-slate-200">
+                      <td className="py-1.5 px-1.5 font-mono-tabular font-semibold text-slate-900 truncate">
                         {bd.fleetCode}
                       </td>
                       <td
-                        className="py-2 px-3 text-slate-800 max-w-[200px] truncate"
+                        className="py-1.5 px-1.5 text-slate-800 truncate"
                         title={bd.makeModel}
                       >
                         {bd.makeModel}
                       </td>
-                      <td className="py-2 px-3 font-medium text-slate-700 whitespace-nowrap">
+                      <td className="py-1.5 px-1.5 font-medium text-slate-700 truncate">
                         {bd.repairType}
                       </td>
                       <td
-                        className="py-2 px-3 text-slate-800 max-w-[240px] truncate"
+                        className="py-1.5 px-1.5 text-slate-800 truncate"
                         title={bd.repairDescription}
                       >
                         {bd.repairDescription}
                       </td>
-                      <td className="py-2 px-3 font-mono-tabular whitespace-nowrap text-slate-700">
-                        {formatDisplayDate(bd.dateBD)}
+                      <td
+                        className="py-1.5 px-1.5 font-mono-tabular whitespace-nowrap text-slate-700"
+                        title={formatDisplayDate(bd.dateBD)}
+                      >
+                        {formatCompactDate(bd.dateBD)}
                       </td>
-                      <td className="py-2 px-3 font-mono-tabular whitespace-nowrap text-slate-600">
-                        {bd.dateIn ? formatDisplayDate(bd.dateIn) : '—'}
+                      <td
+                        className="py-1.5 px-1.5 font-mono-tabular whitespace-nowrap text-slate-600"
+                        title={bd.dateIn ? formatDisplayDate(bd.dateIn) : '—'}
+                      >
+                        {bd.dateIn ? formatCompactDate(bd.dateIn) : '—'}
                       </td>
-                      <td className="py-2 px-3 whitespace-nowrap font-medium text-slate-700">
+                      <td className="py-1.5 px-1.5 font-medium text-slate-700 truncate">
                         {bd.repairLocation}
                       </td>
-                      <td className="py-2 px-3 whitespace-nowrap">
+                      <td className="py-1.5 px-1">
                         {isUP ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-full bg-[#FEF2F2] text-[#DC2626] border border-red-200">
-                            <Wrench className="w-3 h-3" aria-hidden="true" />
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold rounded-full bg-[#FEF2F2] text-[#DC2626] border border-red-200">
+                            <Wrench className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
                             UP
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-full bg-[#F0FDF4] text-[#16A34A] border border-emerald-200">
-                            <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold rounded-full bg-[#F0FDF4] text-[#16A34A] border border-emerald-200">
+                            <CheckCircle2 className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
                             WC
                           </span>
                         )}
                       </td>
-                      <td className="py-2 px-3 font-mono-tabular whitespace-nowrap text-slate-700">
-                        {bd.bdClosedDate ? formatDisplayDate(bd.bdClosedDate) : '—'}
+                      <td
+                        className="py-1.5 px-1.5 font-mono-tabular whitespace-nowrap text-slate-700"
+                        title={bd.bdClosedDate ? formatDisplayDate(bd.bdClosedDate) : '—'}
+                      >
+                        {bd.bdClosedDate ? formatCompactDate(bd.bdClosedDate) : '—'}
                       </td>
-                      <td className="py-2 px-3 text-right font-mono-tabular font-bold text-slate-900">
+                      <td className="py-1.5 px-1.5 text-right font-mono-tabular font-bold text-slate-900">
                         {bd.totalBreakdownDays}
                       </td>
-                      <td className="py-2 px-3 font-mono-tabular text-slate-600 whitespace-nowrap">
+                      <td
+                        className="py-1.5 px-1.5 font-mono-tabular text-slate-600 truncate"
+                        title={bd.brNumber || '—'}
+                      >
                         {bd.brNumber || '—'}
                       </td>
-                      <td className="py-2 px-3 text-right whitespace-nowrap">
+                      <td className="py-1.5 px-1.5 text-right whitespace-nowrap">
                         {isUP ? (
                           <button
                             type="button"
                             onClick={() => openCloseModal(bd)}
-                            className="px-2.5 py-1 text-xs font-semibold bg-[#0F5132] text-white rounded hover:bg-[#146C43] transition-colors cursor-pointer"
+                            className="px-2 py-0.5 text-[10px] font-semibold bg-[#0F5132] text-white rounded hover:bg-[#146C43] transition-colors cursor-pointer"
                           >
-                            Close B/D
+                            Close
                           </button>
                         ) : (
                           <button
@@ -372,7 +390,7 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
                                 remarks: 'REOPENED',
                               })
                             }
-                            className="px-2.5 py-1 text-xs font-medium bg-white border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors cursor-pointer"
+                            className="px-2 py-0.5 text-[10px] font-medium bg-white border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors cursor-pointer"
                           >
                             Reopen
                           </button>
