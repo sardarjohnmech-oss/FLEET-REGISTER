@@ -1,0 +1,8 @@
+{
+  "name": "SOHAR FLEETS (PLS00015) – Document Expiry & Maintenance Dashboard",
+  "description": "Executive fleet compliance, document expiry tracking, PM service scheduling, and daily workshop breakdown management for Sohar Fleets (PLS00015).",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

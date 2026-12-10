@@ -1,0 +1,566 @@
+import {
+  DOCUMENT_TYPES,
+  DocumentRecord,
+  DocumentType,
+  EnrichedDocumentUnit,
+  EquipmentType,
+  EXPIRY_BUCKETS,
+  ExpiryBucket,
+  FLEET_CATEGORIES,
+  FleetCategory,
+  FleetWorkbookData,
+  GlobalFilters,
+  MasterUnit,
+  MatchingDocItem,
+} from '../types/fleet';
+import { classifyExpiryDate, parseFleetDate } from './dateUtils';
+
+const VALID_CATEGORIES = new Set<string>(FLEET_CATEGORIES);
+const VALID_EQUIP_TYPES = new Set<string>(['P&E', 'NON P&E', 'HIRE']);
+
+export const DEFAULT_VENDORS = [
+  'STS',
+  'Resource Allocation LLC',
+  'Mnathar Sad Bathin LilTijara',
+  'Al Asfer Technical Services',
+  'Sinan LLC',
+  'Al Nahdha',
+  'AL - KHANJRY TRANSPORT',
+  'ALAMRAT NEW STAR',
+  'AL MUZAN INTERNATIONAL',
+];
+
+export function normalizeCategory(raw: string | undefined | null): FleetCategory | null {
+  if (!raw) return null;
+  const upper = raw.trim().toUpperCase();
+  if (VALID_CATEGORIES.has(upper)) return upper as FleetCategory;
+  if (upper.includes('STATIC')) return 'STATIC EQUIPMENT';
+  if (upper.includes('LIGHT')) return 'LIGHT VEHICLE';
+  if (upper.includes('HEAVY')) return 'HEAVY VEHICLE';
+  if (upper.includes('MOBILE')) {
+    return 'MOBILE EARTH MOVING EQUIPMENT';
+  }
+  if (upper.includes('EARTH')) {
+    return 'EARTH MOVING EQUIPMENT';
+  }
+  return null;
+}
+
+export function normalizeEquipmentType(
+  raw: string | undefined | null,
+  company?: string
+): EquipmentType {
+  if (raw) {
+    const upper = raw.trim().toUpperCase();
+    if (VALID_EQUIP_TYPES.has(upper)) return upper as EquipmentType;
+    if (upper.includes('NON')) return 'NON P&E';
+    if (upper.includes('HIRE') || upper.includes('RENT')) return 'HIRE';
+    if (upper.includes('P&E')) return 'P&E';
+  }
+  const compUpper = (company || '').trim().toUpperCase();
+  if (!compUpper || compUpper === 'STS') return 'P&E';
+  return 'HIRE';
+}
+
+export function inferCategory(unitNumber: string, description: string): FleetCategory {
+  const unit = (unitNumber || '').trim().toUpperCase();
+  const desc = (description || '').trim().toUpperCase();
+
+  // Unit prefix inference (check longer prefixes first)
+  if (
+    unit.startsWith('VRC') ||
+    unit.startsWith('VRT') ||
+    unit.startsWith('VR') ||
+    unit.startsWith('SL')
+  ) {
+    return 'MOBILE EARTH MOVING EQUIPMENT';
+  }
+  if (
+    unit.startsWith('EC') ||
+    unit.startsWith('EG') ||
+    unit.startsWith('EW') ||
+    unit.startsWith('JC') ||
+    unit.startsWith('VPC')
+  ) {
+    return 'STATIC EQUIPMENT';
+  }
+  if (unit.startsWith('VP') || unit.startsWith('VC')) {
+    return 'LIGHT VEHICLE';
+  }
+  if (unit.startsWith('VB') || unit.startsWith('VT')) {
+    return 'HEAVY VEHICLE';
+  }
+
+  // Description keyword inference
+  if (
+    desc.includes('BUS') ||
+    desc.includes('TRAILER') ||
+    desc.includes('PRIME MOVER') ||
+    desc.includes('TIPPER') ||
+    desc.includes('TRUCK') ||
+    desc.includes('TANKER')
+  ) {
+    return 'HEAVY VEHICLE';
+  }
+  if (
+    desc.includes('CRANE') ||
+    desc.includes('FORKLIFT') ||
+    desc.includes('TELEHANDLER') ||
+    desc.includes('TELESCOPIC') ||
+    desc.includes('LOADER') ||
+    desc.includes('EXCAVATOR') ||
+    desc.includes('ROLLER') ||
+    desc.includes('JCB')
+  ) {
+    return 'MOBILE EARTH MOVING EQUIPMENT';
+  }
+  if (
+    desc.includes('PICKUP') ||
+    desc.includes('LAND CRUISER') ||
+    desc.includes('PRADO') ||
+    desc.includes('SALOON') ||
+    desc.includes('COASTER') ||
+    desc.includes('HIACE') ||
+    desc.includes('SEDAN')
+  ) {
+    return 'LIGHT VEHICLE';
+  }
+  if (
+    desc.includes('GENERATOR') ||
+    desc.includes('COMPRESSOR') ||
+    desc.includes('WELDING') ||
+    desc.includes('COMPACTOR') ||
+    desc.includes('TOWER LIGHT')
+  ) {
+    return 'STATIC EQUIPMENT';
+  }
+
+  return 'HEAVY VEHICLE';
+}
+
+export function buildMasterLookups(masterList: MasterUnit[]): {
+  byUnit: Map<string, MasterUnit>;
+  byReg: Map<string, MasterUnit>;
+} {
+  const byUnit = new Map<string, MasterUnit>();
+  const byReg = new Map<string, MasterUnit>();
+
+  for (const unit of masterList) {
+    const uKey = unit.unitNumber.trim().toUpperCase();
+    if (uKey && uKey !== 'NIL') {
+      byUnit.set(uKey, unit);
+    }
+    const rKey = unit.regNo.trim().toUpperCase();
+    if (rKey && rKey !== 'NIL') {
+      byReg.set(rKey, unit);
+    }
+  }
+
+  return { byUnit, byReg };
+}
+
+export function resolveEnrichedUnits(data: FleetWorkbookData): EnrichedDocumentUnit[] {
+  const { byUnit, byReg } = buildMasterLookups(data.masterList);
+
+  return data.documents.map((docRecord) => {
+    const uKey = docRecord.unitNumber.trim().toUpperCase();
+    const rKey = docRecord.regNo.trim().toUpperCase();
+
+    let masterUnit: MasterUnit | undefined;
+    if (uKey && uKey !== 'NIL') {
+      masterUnit = byUnit.get(uKey);
+    }
+    if (!masterUnit && rKey && rKey !== 'NIL') {
+      masterUnit = byReg.get(rKey);
+    }
+
+    const resolvedCategory =
+      masterUnit?.category || inferCategory(docRecord.unitNumber, docRecord.description);
+    const resolvedVendor = (masterUnit?.company || docRecord.company || 'STS').trim();
+    const resolvedEquipmentType =
+      masterUnit?.equipmentType || normalizeEquipmentType(undefined, resolvedVendor);
+
+    return {
+      docRecord,
+      masterUnit,
+      resolvedCategory,
+      resolvedEquipmentType,
+      resolvedVendor,
+    };
+  });
+}
+
+export function getUniqueVendors(data: FleetWorkbookData): string[] {
+  const set = new Set<string>(DEFAULT_VENDORS);
+  for (const m of data.masterList) {
+    if (m.company.trim()) set.add(m.company.trim());
+  }
+  for (const d of data.documents) {
+    if (d.company.trim()) set.add(d.company.trim());
+  }
+  return Array.from(set);
+}
+
+export function matchesVendorTypeSearch(
+  vendor: string,
+  equipmentType: EquipmentType,
+  unitNumber: string,
+  regNo: string,
+  description: string,
+  filters: GlobalFilters
+): boolean {
+  if (filters.vendor !== 'ALL') {
+    if (vendor.trim().toLowerCase() !== filters.vendor.trim().toLowerCase()) {
+      return false;
+    }
+  }
+  if (filters.equipmentType !== 'ALL') {
+    if (equipmentType !== filters.equipmentType) {
+      return false;
+    }
+  }
+  if (filters.searchQuery.trim()) {
+    const q = filters.searchQuery.trim().toLowerCase();
+    const hay = `${unitNumber} ${regNo} ${description} ${vendor}`.toLowerCase();
+    if (!hay.includes(q)) return false;
+  }
+  return true;
+}
+
+export interface DocumentMatrixRow {
+  documentType: DocumentType;
+  expiredBeforeMonth: number;
+  expiringInMonth: number;
+  expiringNextMonth: number;
+  validLater: number;
+  totalActiveDocs: number;
+}
+
+export interface FleetCategoryMatrixRow {
+  category: FleetCategory;
+  pe: number;
+  nonPe: number;
+  hire: number;
+  total: number;
+}
+
+export interface DescriptionBreakdownRow {
+  description: string;
+  pe: number;
+  nonPe: number;
+  hire: number;
+  total: number;
+}
+
+export interface DashboardComputation {
+  totalUnits: number;
+  unitsWithExpiryInMonth: number;
+  docsExpiringInMonth: number;
+  expiredBeforeMonth: number;
+  expiringNextMonth: number;
+  validLater: number;
+  docMatrix: DocumentMatrixRow[];
+  docTotals: Omit<DocumentMatrixRow, 'documentType'>;
+  categoryMatrix: FleetCategoryMatrixRow[];
+  categoryTotals: Omit<FleetCategoryMatrixRow, 'category'>;
+  matchingItems: MatchingDocItem[];
+  downListUnits: EnrichedDocumentUnit[];
+}
+
+export function computeDashboardMetrics(
+  data: FleetWorkbookData,
+  filters: GlobalFilters
+): DashboardComputation {
+  const enrichedUnits = resolveEnrichedUnits(data);
+
+  // Filter master list for Total Units & Fleet Count by Category
+  const filteredMaster = data.masterList.filter((m) =>
+    matchesVendorTypeSearch(
+      m.company,
+      m.equipmentType,
+      m.unitNumber,
+      m.regNo,
+      m.description,
+      filters
+    )
+  );
+
+  // Filter document register units by Vendor, Type, and Search
+  const filteredDocUnits = enrichedUnits.filter((u) =>
+    matchesVendorTypeSearch(
+      u.resolvedVendor,
+      u.resolvedEquipmentType,
+      u.docRecord.unitNumber,
+      u.docRecord.regNo,
+      u.docRecord.description,
+      filters
+    )
+  );
+
+  // Build Document-Wise Compliance Matrix
+  const matrixMap = new Map<DocumentType, DocumentMatrixRow>();
+  for (const dt of DOCUMENT_TYPES) {
+    matrixMap.set(dt, {
+      documentType: dt,
+      expiredBeforeMonth: 0,
+      expiringInMonth: 0,
+      expiringNextMonth: 0,
+      validLater: 0,
+      totalActiveDocs: 0,
+    });
+  }
+
+  const unitsDueInMonthSet = new Set<string>();
+  const matchingItems: MatchingDocItem[] = [];
+  const downListUnits: EnrichedDocumentUnit[] = [];
+
+  for (const unit of filteredDocUnits) {
+    let unitHasMonthExpiry = false;
+    let unitMatchesActiveFilter = false;
+
+    for (const dt of DOCUMENT_TYPES) {
+      const rawDate = unit.docRecord.docs[dt];
+      const bucket = classifyExpiryDate(rawDate, filters.month, filters.year);
+      if (!bucket) continue;
+
+      const row = matrixMap.get(dt)!;
+      row.totalActiveDocs += 1;
+
+      if (bucket === 'Expired before month') {
+        row.expiredBeforeMonth += 1;
+      } else if (bucket === 'Expiring in month') {
+        row.expiringInMonth += 1;
+        unitHasMonthExpiry = true;
+      } else if (bucket === 'Expiring next month') {
+        row.expiringNextMonth += 1;
+      } else {
+        row.validLater += 1;
+      }
+
+      const matchesDocFilter =
+        filters.documentType === 'ALL' || filters.documentType === dt;
+      const matchesBucketFilter = bucket === filters.listStatus;
+
+      if (matchesDocFilter && matchesBucketFilter) {
+        unitMatchesActiveFilter = true;
+        const iso = parseFleetDate(rawDate) || rawDate;
+        matchingItems.push({
+          unit,
+          docType: dt,
+          expiryDate: iso,
+          bucket,
+        });
+      }
+    }
+
+    if (unitHasMonthExpiry) {
+      unitsDueInMonthSet.add(unit.docRecord.id);
+    }
+    if (unitMatchesActiveFilter) {
+      downListUnits.push(unit);
+    }
+  }
+
+  // Sort matchingItems by Document type order, then expiry date ascending
+  matchingItems.sort((a, b) => {
+    const idxA = DOCUMENT_TYPES.indexOf(a.docType);
+    const idxB = DOCUMENT_TYPES.indexOf(b.docType);
+    if (idxA !== idxB) return idxA - idxB;
+    return a.expiryDate.localeCompare(b.expiryDate);
+  });
+
+  const docMatrix = DOCUMENT_TYPES.map((dt) => matrixMap.get(dt)!);
+  const docTotals = docMatrix.reduce(
+    (acc, r) => ({
+      expiredBeforeMonth: acc.expiredBeforeMonth + r.expiredBeforeMonth,
+      expiringInMonth: acc.expiringInMonth + r.expiringInMonth,
+      expiringNextMonth: acc.expiringNextMonth + r.expiringNextMonth,
+      validLater: acc.validLater + r.validLater,
+      totalActiveDocs: acc.totalActiveDocs + r.totalActiveDocs,
+    }),
+    {
+      expiredBeforeMonth: 0,
+      expiringInMonth: 0,
+      expiringNextMonth: 0,
+      validLater: 0,
+      totalActiveDocs: 0,
+    }
+  );
+
+  // Fleet Count by Category & Type (uses MASTER LIST if populated, else enriched doc units)
+  const categorySource =
+    data.masterList.length > 0
+      ? filteredMaster.map((m) => ({
+          category: m.category,
+          equipmentType: m.equipmentType,
+        }))
+      : filteredDocUnits.map((u) => ({
+          category: u.resolvedCategory,
+          equipmentType: u.resolvedEquipmentType,
+        }));
+
+  const catMap = new Map<FleetCategory, FleetCategoryMatrixRow>();
+  for (const cat of FLEET_CATEGORIES) {
+    catMap.set(cat, { category: cat, pe: 0, nonPe: 0, hire: 0, total: 0 });
+  }
+
+  for (const item of categorySource) {
+    const row = catMap.get(item.category);
+    if (!row) continue;
+    if (item.equipmentType === 'P&E') row.pe += 1;
+    else if (item.equipmentType === 'NON P&E') row.nonPe += 1;
+    else row.hire += 1;
+    row.total += 1;
+  }
+
+  const categoryMatrix = FLEET_CATEGORIES.map((c) => catMap.get(c)!);
+  const categoryTotals = categoryMatrix.reduce(
+    (acc, r) => ({
+      pe: acc.pe + r.pe,
+      nonPe: acc.nonPe + r.nonPe,
+      hire: acc.hire + r.hire,
+      total: acc.total + r.total,
+    }),
+    { pe: 0, nonPe: 0, hire: 0, total: 0 }
+  );
+
+  return {
+    totalUnits: categoryTotals.total,
+    unitsWithExpiryInMonth: unitsDueInMonthSet.size,
+    docsExpiringInMonth: docTotals.expiringInMonth,
+    expiredBeforeMonth: docTotals.expiredBeforeMonth,
+    expiringNextMonth: docTotals.expiringNextMonth,
+    validLater: docTotals.validLater,
+    docMatrix,
+    docTotals,
+    categoryMatrix,
+    categoryTotals,
+    matchingItems,
+    downListUnits,
+  };
+}
+
+export function computeDescriptionBreakdown(
+  data: FleetWorkbookData,
+  filters: GlobalFilters,
+  selectedCategory: FleetCategory
+): { rows: DescriptionBreakdownRow[]; totals: Omit<DescriptionBreakdownRow, 'description'> } {
+  const map = new Map<string, DescriptionBreakdownRow>();
+
+  const source =
+    data.masterList.length > 0
+      ? data.masterList
+          .filter((m) =>
+            matchesVendorTypeSearch(
+              m.company,
+              m.equipmentType,
+              m.unitNumber,
+              m.regNo,
+              m.description,
+              filters
+            )
+          )
+          .map((m) => ({
+            category: m.category,
+            description: m.description || 'UNSPECIFIED',
+            equipmentType: m.equipmentType,
+          }))
+      : resolveEnrichedUnits(data)
+          .filter((u) =>
+            matchesVendorTypeSearch(
+              u.resolvedVendor,
+              u.resolvedEquipmentType,
+              u.docRecord.unitNumber,
+              u.docRecord.regNo,
+              u.docRecord.description,
+              filters
+            )
+          )
+          .map((u) => ({
+            category: u.resolvedCategory,
+            description: u.docRecord.description || 'UNSPECIFIED',
+            equipmentType: u.resolvedEquipmentType,
+          }));
+
+  for (const item of source) {
+    if (item.category !== selectedCategory) continue;
+    const descKey = item.description.trim().toUpperCase() || 'UNSPECIFIED';
+    if (!map.has(descKey)) {
+      map.set(descKey, {
+        description: descKey,
+        pe: 0,
+        nonPe: 0,
+        hire: 0,
+        total: 0,
+      });
+    }
+    const row = map.get(descKey)!;
+    if (item.equipmentType === 'P&E') row.pe += 1;
+    else if (item.equipmentType === 'NON P&E') row.nonPe += 1;
+    else row.hire += 1;
+    row.total += 1;
+  }
+
+  const rows = Array.from(map.values()).sort((a, b) => b.total - a.total || a.description.localeCompare(b.description));
+  const totals = rows.reduce(
+    (acc, r) => ({
+      pe: acc.pe + r.pe,
+      nonPe: acc.nonPe + r.nonPe,
+      hire: acc.hire + r.hire,
+      total: acc.total + r.total,
+    }),
+    { pe: 0, nonPe: 0, hire: 0, total: 0 }
+  );
+
+  return { rows, totals };
+}
+
+export function createEmptyDocsMap(): Record<DocumentType, string> {
+  const docs = {} as Record<DocumentType, string>;
+  for (const dt of DOCUMENT_TYPES) {
+    docs[dt] = '*';
+  }
+  return docs;
+}
+
+export function getBucketBadgeClasses(bucket: ExpiryBucket): {
+  bg: string;
+  text: string;
+  border: string;
+  label: string;
+} {
+  switch (bucket) {
+    case 'Expired before month':
+      return {
+        bg: 'bg-[#FEF2F2]',
+        text: 'text-[#DC2626]',
+        border: 'border-red-200',
+        label: 'Expired',
+      };
+    case 'Expiring in month':
+      return {
+        bg: 'bg-[#FFFBEB]',
+        text: 'text-[#D97706]',
+        border: 'border-amber-200',
+        label: 'Expiring',
+      };
+    case 'Expiring next month':
+      return {
+        bg: 'bg-[#EFF6FF]',
+        text: 'text-[#2563EB]',
+        border: 'border-blue-200',
+        label: 'Next Month',
+      };
+    case 'Valid later':
+      return {
+        bg: 'bg-[#F0FDF4]',
+        text: 'text-[#16A34A]',
+        border: 'border-emerald-200',
+        label: 'Valid',
+      };
+  }
+}
+
+export function getBucketOrderIndex(bucket: ExpiryBucket): number {
+  return EXPIRY_BUCKETS.indexOf(bucket);
+}
