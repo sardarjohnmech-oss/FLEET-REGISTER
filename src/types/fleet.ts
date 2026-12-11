@@ -137,7 +137,8 @@ export type ActiveTab =
   | 'DASHBOARD'
   | 'DOWN LIST'
   | 'DOCUMENTS'
-  | 'MASTER & PM'
+  | 'MASTER'
+  | 'PM SERVICE'
   | 'BD';
 
 export interface EnrichedDocumentUnit {

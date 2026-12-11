@@ -8,21 +8,24 @@ import {
   GlobalFilters,
 } from '../types/fleet';
 import {
-  classifyExpiryDate,
   formatCompactDate,
   formatDisplayDate,
+  getMonthBoundaries,
   parseFleetDate,
+  toISODate,
 } from '../utils/dateUtils';
 import {
   createEmptyDocsMap,
   getBucketBadgeClasses,
-  matchesVendorTypeSearch,
   resolveEnrichedUnits,
 } from '../utils/fleetEngine';
+import { ExpiryBucket } from '../types/fleet';
+import { DocumentAlertFilter } from './DocumentRegisterTopBar';
 
 interface DocumentRegisterEditorProps {
   data: FleetWorkbookData;
   filters: GlobalFilters;
+  alertFilter: DocumentAlertFilter;
   highlightedUnitId: string | null;
   onClearHighlight: () => void;
   onUpdateDocumentDate: (
@@ -33,9 +36,24 @@ interface DocumentRegisterEditorProps {
   onAddDocumentUnit: (newUnit: Omit<DocumentRecord, 'id' | 'slNo'>) => void;
 }
 
+function classifyByCurrentDate(
+  rawDate: string | undefined | null,
+  todayISO: string,
+  monthEnd: string,
+  nextMonthEnd: string
+): ExpiryBucket | null {
+  const iso = parseFleetDate(rawDate);
+  if (!iso) return null;
+  if (iso < todayISO) return 'Expired before month';
+  if (iso >= todayISO && iso <= monthEnd) return 'Expiring in month';
+  if (iso > monthEnd && iso <= nextMonthEnd) return 'Expiring next month';
+  return 'Valid later';
+}
+
 export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
   data,
   filters,
+  alertFilter,
   highlightedUnitId,
   onClearHighlight,
   onUpdateDocumentDate,
@@ -59,20 +77,44 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
 
   const rowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
 
+  const { todayISO, monthEnd, nextMonthEnd } = useMemo(() => {
+    const now = new Date();
+    const boundaries = getMonthBoundaries(now.getMonth(), now.getFullYear());
+    return {
+      todayISO: toISODate(now),
+      monthEnd: boundaries.monthEnd,
+      nextMonthEnd: boundaries.nextMonthEnd,
+    };
+  }, []);
+
   const enriched = useMemo(() => resolveEnrichedUnits(data), [data]);
 
   const filteredRows = useMemo(() => {
-    return enriched.filter((u) =>
-      matchesVendorTypeSearch(
-        u.resolvedVendor,
-        u.resolvedEquipmentType,
-        u.docRecord.unitNumber,
-        u.docRecord.regNo,
-        u.docRecord.description,
-        filters
-      )
-    );
-  }, [enriched, filters]);
+    const q = filters.searchQuery.trim().toLowerCase();
+
+    return enriched.filter((u) => {
+      if (q) {
+        const hay = `${u.docRecord.unitNumber} ${u.docRecord.regNo} ${u.docRecord.description} ${u.resolvedVendor}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+
+      if (alertFilter === 'EXPIRED_NOW') {
+        return DOCUMENT_TYPES.some((dt) => {
+          const iso = parseFleetDate(u.docRecord.docs[dt]);
+          return iso !== null && iso < todayISO;
+        });
+      }
+
+      if (alertFilter === 'EXPIRING_THIS_MONTH') {
+        return DOCUMENT_TYPES.some((dt) => {
+          const iso = parseFleetDate(u.docRecord.docs[dt]);
+          return iso !== null && iso >= todayISO && iso <= monthEnd;
+        });
+      }
+
+      return true;
+    });
+  }, [enriched, filters.searchQuery, alertFilter, todayISO, monthEnd]);
 
   useEffect(() => {
     if (highlightedUnitId && rowRefs.current[highlightedUnitId]) {
@@ -136,7 +178,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
         <button
           type="button"
           onClick={() => setShowAddModal(true)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#0B3E5E] hover:bg-[#082F49] text-white border-b-2 border-[#22C55E] rounded-md transition-colors whitespace-nowrap cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#FFC000] hover:bg-[#E6AD00] text-slate-950 border-b-2 border-[#B38600] rounded-md transition-colors whitespace-nowrap cursor-pointer"
         >
           <Plus className="w-4 h-4" aria-hidden="true" />
           <span>Add Unit Row</span>
@@ -156,7 +198,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                 <col key={dt} className="w-[5.2%]" />
               ))}
             </colgroup>
-            <thead className="sticky top-0 z-20 bg-[#0B3E5E] text-white border-b-2 border-[#22C55E]">
+            <thead className="sticky top-0 z-20 bg-[#FFC000] text-slate-950 border-b-2 border-[#C79200]">
               <tr>
                 <th className="py-2 px-1 text-center font-semibold">Sl.</th>
                 <th className="py-2 px-1.5 text-left font-semibold">Company</th>
@@ -168,7 +210,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                 {DOCUMENT_TYPES.map((dt) => (
                   <th
                     key={dt}
-                    className="py-2 px-0.5 text-center font-semibold leading-tight break-words text-[9px] xl:text-[10px] border-l border-[#165378]"
+                    className="py-2 px-0.5 text-center font-semibold leading-tight break-words text-[9px] xl:text-[10px] border-l border-slate-900/15"
                     title={dt}
                   >
                     {dt === 'SPEEDLIMIT'
@@ -236,10 +278,11 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                         const isEditing =
                           editingCell?.docId === rec.id &&
                           editingCell?.docType === dt;
-                        const bucket = classifyExpiryDate(
+                        const bucket = classifyByCurrentDate(
                           raw,
-                          filters.month,
-                          filters.year
+                          todayISO,
+                          monthEnd,
+                          nextMonthEnd
                         );
                         const badge = bucket ? getBucketBadgeClasses(bucket) : null;
 
@@ -333,14 +376,14 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
           aria-labelledby="add-doc-unit-title"
         >
           <div className="bg-white border border-slate-200 rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <div className="px-5 py-4 bg-[#0B3E5E] text-white border-b-2 border-[#22C55E] flex items-center justify-between">
+            <div className="px-5 py-4 bg-[#FFC000] text-slate-950 border-b-2 border-[#C79200] flex items-center justify-between">
               <h2 id="add-doc-unit-title" className="text-sm font-bold">
                 Add New Unit to Document Register
               </h2>
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
-                className="text-sky-200 hover:text-white transition-colors cursor-pointer"
+                className="text-slate-800 hover:text-slate-950 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>

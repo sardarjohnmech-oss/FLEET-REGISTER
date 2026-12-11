@@ -16,10 +16,15 @@ import { getUniqueVendors, computeDashboardMetrics } from './utils/fleetEngine';
 import { SidebarNav } from './components/SidebarNav';
 import { TopNavHeader } from './components/TopNavHeader';
 import { GlobalFilterBar } from './components/GlobalFilterBar';
+import {
+  DocumentAlertFilter,
+  DocumentRegisterTopBar,
+} from './components/DocumentRegisterTopBar';
 import { ExecutiveDashboard } from './components/ExecutiveDashboard';
 import { DownListView } from './components/DownListView';
 import { DocumentRegisterEditor } from './components/DocumentRegisterEditor';
-import { MasterAndPMView } from './components/MasterAndPMView';
+import { MasterFleetView } from './components/MasterFleetView';
+import { PMServiceView } from './components/PMServiceView';
 import { BreakdownTrackerView } from './components/BreakdownTrackerView';
 import { OfflineIndicator } from './components/PWAInstallButton';
 
@@ -76,6 +81,8 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [filters, setFilters] = useState<GlobalFilters>(createDefaultFilters);
+  const [docAlertFilter, setDocAlertFilter] =
+    useState<DocumentAlertFilter>('ALL');
   const [highlightedUnitId, setHighlightedUnitId] = useState<string | null>(
     null
   );
@@ -106,6 +113,7 @@ export default function App() {
     return {
       downListUnits: computed.downListUnits.length,
       documents: workbook.documents.length,
+      masterUnits: workbook.masterList.length,
       pendingPM: workbook.pmServices.filter((p) => p.status === 'PENDING').length,
       activeBD: workbook.breakdowns.filter((b) => b.status === 'UP').length,
     };
@@ -188,6 +196,7 @@ export default function App() {
   };
 
   const handleJumpToEditUnit = (unitId: string) => {
+    setDocAlertFilter('ALL');
     setHighlightedUnitId(unitId);
     setActiveTab('DOCUMENTS');
   };
@@ -333,13 +342,25 @@ export default function App() {
           hasUploadedSource={hasUploadedSource}
         />
 
-        <GlobalFilterBar
-          filters={filters}
-          onChange={setFilters}
-          onResetFilters={() => setFilters(createDefaultFilters())}
-          vendors={vendors}
-          sourceFileName={workbook.sourceFileName}
-        />
+        {activeTab === 'DOCUMENTS' ? (
+          <DocumentRegisterTopBar
+            documents={workbook.documents}
+            searchQuery={filters.searchQuery}
+            onSearchChange={(q) =>
+              setFilters((prev) => ({ ...prev, searchQuery: q }))
+            }
+            alertFilter={docAlertFilter}
+            onAlertFilterChange={setDocAlertFilter}
+          />
+        ) : (
+          <GlobalFilterBar
+            filters={filters}
+            onChange={setFilters}
+            onResetFilters={() => setFilters(createDefaultFilters())}
+            vendors={vendors}
+            sourceFileName={workbook.sourceFileName}
+          />
+        )}
 
       {toast && (
         <div
@@ -350,7 +371,7 @@ export default function App() {
           <div
             className={`flex items-start gap-2.5 px-4 py-3 rounded-lg border shadow-md text-xs font-medium ${
               toast.type === 'success'
-                ? 'bg-[#F0FDF4] border-[#16A34A] text-[#0B3E5E]'
+                ? 'bg-[#FFFBEB] border-[#FFC000] text-[#78350F]'
                 : 'bg-[#FEF2F2] border-red-300 text-red-900'
             }`}
           >
@@ -391,6 +412,7 @@ export default function App() {
           <DocumentRegisterEditor
             data={workbook}
             filters={filters}
+            alertFilter={docAlertFilter}
             highlightedUnitId={highlightedUnitId}
             onClearHighlight={() => setHighlightedUnitId(null)}
             onUpdateDocumentDate={handleUpdateDocumentDate}
@@ -398,12 +420,19 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'MASTER & PM' && (
-          <MasterAndPMView
+        {activeTab === 'MASTER' && (
+          <MasterFleetView
             data={workbook}
             filters={filters}
             onUpdateMasterUnit={handleUpdateMasterUnit}
             onAddMasterUnit={handleAddMasterUnit}
+          />
+        )}
+
+        {activeTab === 'PM SERVICE' && (
+          <PMServiceView
+            data={workbook}
+            filters={filters}
             onUpdatePMService={handleUpdatePMService}
             onAddPMService={handleAddPMService}
           />

@@ -196,7 +196,7 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
           <div className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
             Average Breakdown Days
           </div>
-          <div className="mt-2 text-3xl font-bold text-[#0B3E5E] font-mono-tabular">
+          <div className="mt-2 text-3xl font-bold text-[#9A6B00] font-mono-tabular">
             {kpis.avgDays}
           </div>
           <div className="mt-1 text-xs text-slate-500">
@@ -247,7 +247,7 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
           <button
             type="button"
             onClick={openAddModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#0B3E5E] hover:bg-[#082F49] text-white border-b-2 border-[#22C55E] rounded-md transition-colors whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#FFC000] hover:bg-[#E6AD00] text-slate-950 border-b-2 border-[#B38600] rounded-md transition-colors whitespace-nowrap cursor-pointer"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             <span>Log Breakdown</span>
@@ -274,7 +274,7 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
               <col className="w-[6.5%]" />
               <col className="w-[6.0%]" />
             </colgroup>
-            <thead className="sticky top-0 z-20 bg-[#0B3E5E] text-white border-b-2 border-[#22C55E]">
+            <thead className="sticky top-0 z-20 bg-[#FFC000] text-slate-950 border-b-2 border-[#C79200]">
               <tr>
                 <th className="py-2 px-1.5 text-center">Sr</th>
                 <th className="py-2 px-1.5 text-left leading-tight">Fleet Code</th>
@@ -376,7 +376,7 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
                           <button
                             type="button"
                             onClick={() => openCloseModal(bd)}
-                            className="px-2 py-0.5 text-[10px] font-semibold bg-[#0B3E5E] text-white rounded hover:bg-[#16A34A] transition-colors cursor-pointer"
+                            className="px-2 py-0.5 text-[10px] font-semibold bg-[#FFC000] text-slate-950 rounded hover:bg-[#E6AD00] transition-colors cursor-pointer"
                           >
                             Close
                           </button>
@@ -413,12 +413,12 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
           aria-modal="true"
         >
           <div className="bg-white border border-slate-200 rounded-lg w-full max-w-lg overflow-hidden">
-            <div className="px-5 py-3.5 bg-[#0B3E5E] text-white border-b-2 border-[#22C55E] flex items-center justify-between">
+            <div className="px-5 py-3.5 bg-[#FFC000] text-slate-950 border-b-2 border-[#C79200] flex items-center justify-between">
               <h2 className="text-sm font-bold">Log New Daily Breakdown</h2>
               <button
                 type="button"
                 onClick={() => setModalMode(null)}
-                className="text-sky-200 hover:text-white transition-colors cursor-pointer"
+                className="text-slate-800 hover:text-slate-950 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -538,7 +538,7 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-semibold bg-[#0B3E5E] hover:bg-[#082F49] text-white border-b-2 border-[#22C55E] rounded-md transition-colors cursor-pointer"
+                  className="px-4 py-2 text-xs font-semibold bg-[#FFC000] hover:bg-[#E6AD00] text-slate-950 border-b-2 border-[#B38600] rounded-md transition-colors cursor-pointer"
                 >
                   Log Breakdown (UP)
                 </button>
@@ -556,14 +556,14 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
           aria-modal="true"
         >
           <div className="bg-white border border-slate-200 rounded-lg w-full max-w-md overflow-hidden">
-            <div className="px-5 py-3.5 bg-[#0B3E5E] text-white border-b-2 border-[#22C55E] flex items-center justify-between">
+            <div className="px-5 py-3.5 bg-[#FFC000] text-slate-950 border-b-2 border-[#C79200] flex items-center justify-between">
               <h2 className="text-sm font-bold">
                 Close Breakdown Ticket – {selectedBd.fleetCode}
               </h2>
               <button
                 type="button"
                 onClick={() => setModalMode(null)}
-                className="text-sky-200 hover:text-white transition-colors cursor-pointer"
+                className="text-slate-800 hover:text-slate-950 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>

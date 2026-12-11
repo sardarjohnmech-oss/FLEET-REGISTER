@@ -1,11 +1,14 @@
 import React, { Fragment, useMemo, useState } from 'react';
 import {
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Clock,
   Edit3,
   FileDown,
   Printer,
   SquarePlus,
+  Wrench,
   X,
 } from 'lucide-react';
 import {
@@ -114,16 +117,53 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
     });
   };
 
-  // Donut chart percentages for Fleet Equipment Type
-  const totalFleets = metrics.categoryTotals.total || 1;
-  const pePct = (metrics.categoryTotals.pe / totalFleets) * 100;
-  const nonPePct = (metrics.categoryTotals.nonPe / totalFleets) * 100;
-  const hirePct = (metrics.categoryTotals.hire / totalFleets) * 100;
-  const donutRadius = 42;
-  const donutCirc = 2 * Math.PI * donutRadius;
-  const peStroke = (pePct / 100) * donutCirc;
-  const nonPeStroke = (nonPePct / 100) * donutCirc;
-  const hireStroke = (hirePct / 100) * donutCirc;
+  // Live Breakdown & Pending PM Service Chart / Notification metrics
+  const maintenanceStats = useMemo(() => {
+    const activeBreakdowns = data.breakdowns.filter((b) => b.status === 'UP');
+    const completedBreakdowns = data.breakdowns.filter((b) => b.status === 'WC');
+    const pendingPMs = data.pmServices.filter((p) => p.status === 'PENDING');
+    const completedPMs = data.pmServices.filter((p) => p.status === 'COMPLETED');
+
+    const activeBDPeek = activeBreakdowns
+      .slice(0, 2)
+      .map((b) => b.fleetCode)
+      .join(', ');
+    const avgActiveBDDays =
+      activeBreakdowns.length > 0
+        ? Math.round(
+            activeBreakdowns.reduce((sum, b) => sum + (b.totalBreakdownDays || 0), 0) /
+              activeBreakdowns.length
+          )
+        : 0;
+
+    const sortedPendingPMs = [...pendingPMs].sort((a, b) =>
+      (a.nextPmDate || '9999-12-31').localeCompare(b.nextPmDate || '9999-12-31')
+    );
+    const nextPM = sortedPendingPMs[0];
+
+    const maxChartVal = Math.max(
+      1,
+      activeBreakdowns.length,
+      completedBreakdowns.length,
+      pendingPMs.length,
+      completedPMs.length
+    );
+
+    return {
+      activeBDCount: activeBreakdowns.length,
+      completedBDCount: completedBreakdowns.length,
+      totalBDCount: data.breakdowns.length,
+      pendingPMCount: pendingPMs.length,
+      completedPMCount: completedPMs.length,
+      totalPMCount: data.pmServices.length,
+      totalOpenAlerts: activeBreakdowns.length + pendingPMs.length,
+      activeBDPeek,
+      avgActiveBDDays,
+      nextPMUnit: nextPM?.unitNumber || '',
+      nextPMDate: nextPM?.nextPmDate || '',
+      maxChartVal,
+    };
+  }, [data.breakdowns, data.pmServices]);
 
   const monthHeading = `${MONTH_NAMES[filters.month]} ${filters.year}`;
   const shortMonthHeading = `${MONTH_NAMES[filters.month].slice(0, 3)} ${filters.year}`;
@@ -136,7 +176,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
           {/* 1. Total Units */}
           <button
             type="button"
-            onClick={() => onNavigateTab('MASTER & PM')}
+            onClick={() => onNavigateTab('MASTER')}
             className="text-left bg-white border border-slate-200/90 hover:border-[#EA6C00] rounded-md overflow-hidden shadow-[0_1px_2px_rgba(11,62,94,0.06)] flex flex-col justify-between transition-all cursor-pointer group"
           >
             <div className="px-3.5 pt-2.5 pb-4">
@@ -505,7 +545,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                   Click any category row to open its description-wise breakdown
                 </p>
               </div>
-              <span className="font-mono-tabular text-sm font-bold text-[#0B3E5E]">
+              <span className="font-mono-tabular text-sm font-bold text-[#9A6B00]">
                 {metrics.categoryTotals.total} Units
               </span>
             </div>
@@ -594,7 +634,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                           <td className="py-2.5 px-2 text-right font-mono-tabular text-slate-700 align-middle">
                             {row.hire}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-mono-tabular font-bold text-[#0B3E5E] align-middle">
+                          <td className="py-2.5 px-3 text-right font-mono-tabular font-bold text-[#9A6B00] align-middle">
                             {row.total}
                           </td>
                         </tr>
@@ -730,7 +770,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                     <td className="py-2.5 px-2 text-right font-mono-tabular">
                       {metrics.categoryTotals.hire}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono-tabular text-[#0B3E5E]">
+                    <td className="py-2.5 px-3 text-right font-mono-tabular text-[#9A6B00]">
                       {metrics.categoryTotals.total}
                     </td>
                   </tr>
@@ -738,147 +778,269 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
               </table>
             </div>
 
-            {/* Visual Stacked Bar & Donut Chart */}
-            <div className="p-4 border-t border-slate-200 bg-slate-50/50 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
-              {/* Horizontal Stacked Bars per Category */}
-              <div className="sm:col-span-7 space-y-2.5">
-                <div className="text-xs font-semibold text-slate-600">
-                  Category Distribution
+            {/* Breakdown & Pending PM Service Chart + Notifications */}
+            <div className="p-4 border-t border-slate-200 bg-slate-50/60 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-xs font-bold text-[#16A34A]">
+                    Breakdown &amp; Pending PM Service Alerts
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Active workshop breakdowns (UP) and scheduled PM service backlog
+                  </p>
                 </div>
-                {metrics.categoryMatrix.map((row) => {
-                  const maxTotal = Math.max(
-                    1,
-                    ...metrics.categoryMatrix.map((c) => c.total)
-                  );
-                  const wPe = (row.pe / maxTotal) * 100;
-                  const wNon = (row.nonPe / maxTotal) * 100;
-                  const wHire = (row.hire / maxTotal) * 100;
-                  const shortLabel =
-                    row.category === 'MOBILE EARTH MOVING EQUIPMENT'
-                      ? 'MOBILE EARTH MOVING'
-                      : row.category;
-                  return (
-                    <div key={row.category} className="space-y-1">
-                      <div className="flex justify-between text-[11px] text-slate-600">
-                        <span className="truncate font-medium">{shortLabel}</span>
-                        <span className="font-mono-tabular font-semibold text-slate-800">
-                          {row.total}
-                        </span>
-                      </div>
-                      <div className="h-2.5 w-full bg-slate-200 rounded-sm overflow-hidden flex">
-                        {wPe > 0 && (
-                          <div
-                            style={{ width: `${wPe}%` }}
-                            className="bg-[#0099D4] h-full"
-                            title={`P&E: ${row.pe}`}
-                          />
-                        )}
-                        {wNon > 0 && (
-                          <div
-                            style={{ width: `${wNon}%` }}
-                            className="bg-[#16A34A] h-full"
-                            title={`NON P&E: ${row.nonPe}`}
-                          />
-                        )}
-                        {wHire > 0 && (
-                          <div
-                            style={{ width: `${wHire}%` }}
-                            className="bg-[#0B3E5E] h-full"
-                            title={`HIRE: ${row.hire}`}
-                          />
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
+                <span
+                  className={`text-xs font-mono-tabular font-bold whitespace-nowrap ${
+                    maintenanceStats.totalOpenAlerts > 0
+                      ? 'text-[#DC2626]'
+                      : 'text-[#16A34A]'
+                  }`}
+                >
+                  {maintenanceStats.totalOpenAlerts} Open Alerts
+                </span>
               </div>
 
-              {/* Donut Chart for Equipment Type */}
-              <div className="sm:col-span-5 flex flex-col items-center justify-center">
-                <svg
-                  viewBox="0 0 110 110"
-                  className="w-28 h-28"
-                  role="img"
-                  aria-label="Equipment Type Breakdown Donut Chart"
-                >
-                  <circle
-                    cx="55"
-                    cy="55"
-                    r={donutRadius}
-                    fill="none"
-                    stroke="#E2E8F0"
-                    strokeWidth="14"
-                  />
-                  {peStroke > 0 && (
-                    <circle
-                      cx="55"
-                      cy="55"
-                      r={donutRadius}
-                      fill="none"
-                      stroke="#0099D4"
-                      strokeWidth="14"
-                      strokeDasharray={`${peStroke} ${donutCirc}`}
-                      strokeDashoffset={0}
-                      transform="rotate(-90 55 55)"
-                    />
-                  )}
-                  {nonPeStroke > 0 && (
-                    <circle
-                      cx="55"
-                      cy="55"
-                      r={donutRadius}
-                      fill="none"
-                      stroke="#16A34A"
-                      strokeWidth="14"
-                      strokeDasharray={`${nonPeStroke} ${donutCirc}`}
-                      strokeDashoffset={-peStroke}
-                      transform="rotate(-90 55 55)"
-                    />
-                  )}
-                  {hireStroke > 0 && (
-                    <circle
-                      cx="55"
-                      cy="55"
-                      r={donutRadius}
-                      fill="none"
-                      stroke="#0B3E5E"
-                      strokeWidth="14"
-                      strokeDasharray={`${hireStroke} ${donutCirc}`}
-                      strokeDashoffset={-(peStroke + nonPeStroke)}
-                      transform="rotate(-90 55 55)"
-                    />
-                  )}
-                  <text
-                    x="55"
-                    y="53"
-                    textAnchor="middle"
-                    className="fill-[#0B3E5E] font-bold text-sm"
-                    style={{ fontFamily: 'var(--font-mono)' }}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+                {/* Left: Breakdown & PM Service Comparison Bar Chart */}
+                <div className="sm:col-span-5 bg-white border border-slate-200/90 rounded-md p-2.5">
+                  <svg
+                    viewBox="0 0 210 122"
+                    className="w-full h-32"
+                    role="img"
+                    aria-label={`Maintenance Alert Chart: ${maintenanceStats.activeBDCount} Active Breakdowns, ${maintenanceStats.completedBDCount} Closed Breakdowns, ${maintenanceStats.pendingPMCount} Pending PM Services, ${maintenanceStats.completedPMCount} Completed PM Services`}
                   >
-                    {metrics.categoryTotals.total}
-                  </text>
-                  <text
-                    x="55"
-                    y="66"
-                    textAnchor="middle"
-                    className="fill-slate-500 text-[9px]"
+                    {/* Subtle horizontal gridlines */}
+                    <line
+                      x1="10"
+                      y1="26"
+                      x2="200"
+                      y2="26"
+                      stroke="#E2E8F0"
+                      strokeWidth="1"
+                      strokeDasharray="2 2"
+                    />
+                    <line
+                      x1="10"
+                      y1="61"
+                      x2="200"
+                      y2="61"
+                      stroke="#E2E8F0"
+                      strokeWidth="1"
+                      strokeDasharray="2 2"
+                    />
+                    <line
+                      x1="10"
+                      y1="96"
+                      x2="200"
+                      y2="96"
+                      stroke="#CBD5E1"
+                      strokeWidth="1"
+                    />
+
+                    {[
+                      {
+                        label: 'BD UP',
+                        value: maintenanceStats.activeBDCount,
+                        color: '#DC2626',
+                        x: 16,
+                      },
+                      {
+                        label: 'BD WC',
+                        value: maintenanceStats.completedBDCount,
+                        color: '#94A3B8',
+                        x: 64,
+                      },
+                      {
+                        label: 'PM Due',
+                        value: maintenanceStats.pendingPMCount,
+                        color: '#D97706',
+                        x: 112,
+                      },
+                      {
+                        label: 'PM Done',
+                        value: maintenanceStats.completedPMCount,
+                        color: '#16A34A',
+                        x: 160,
+                      },
+                    ].map((bar) => {
+                      const maxBarH = 68;
+                      const h =
+                        bar.value > 0
+                          ? Math.max(6, (bar.value / maintenanceStats.maxChartVal) * maxBarH)
+                          : 2;
+                      const y = 96 - h;
+                      const cx = bar.x + 16;
+                      return (
+                        <g key={bar.label}>
+                          <rect
+                            x={bar.x}
+                            y={y}
+                            width={32}
+                            height={h}
+                            rx={3}
+                            fill={bar.color}
+                          />
+                          <text
+                            x={cx}
+                            y={Math.max(15, y - 5)}
+                            textAnchor="middle"
+                            fill={bar.value > 0 ? bar.color : '#94A3B8'}
+                            fontSize="11"
+                            fontWeight="700"
+                            style={{ fontFamily: 'var(--font-mono)' }}
+                          >
+                            {bar.value}
+                          </text>
+                          <text
+                            x={cx}
+                            y={112}
+                            textAnchor="middle"
+                            fill="#475569"
+                            fontSize="9.5"
+                            fontWeight="600"
+                          >
+                            {bar.label}
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </svg>
+                </div>
+
+                {/* Right: Interactive Breakdown & Pending PM Notification Items */}
+                <div className="sm:col-span-7 space-y-2.5">
+                  {/* Breakdown Notification */}
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab('BD')}
+                    className={`w-full text-left bg-white border rounded-md px-3 py-2.5 flex items-center justify-between gap-3 transition-colors cursor-pointer group ${
+                      maintenanceStats.activeBDCount > 0
+                        ? 'border-red-200 hover:border-[#DC2626] hover:bg-[#FEF2F2]/40'
+                        : 'border-slate-200 hover:border-[#16A34A]'
+                    }`}
                   >
-                    UNITS
-                  </text>
-                </svg>
-                <div className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-slate-600">
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-xs bg-[#0099D4]" />
-                    P&amp;E ({Math.round(pePct)}%)
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-xs bg-[#16A34A]" />
-                    NON P&amp;E ({Math.round(nonPePct)}%)
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-xs bg-[#0B3E5E]" />
-                    HIRE ({Math.round(hirePct)}%)
-                  </span>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className={`w-9 h-9 rounded-md shrink-0 flex items-center justify-center ${
+                          maintenanceStats.activeBDCount > 0
+                            ? 'bg-[#FEF2F2] text-[#DC2626]'
+                            : 'bg-[#F0FDF4] text-[#16A34A]'
+                        }`}
+                      >
+                        {maintenanceStats.activeBDCount > 0 ? (
+                          <Wrench className="w-4 h-4" aria-hidden="true" />
+                        ) : (
+                          <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-slate-900 truncate group-hover:text-[#9A6B00]">
+                          Breakdown Alert (UP)
+                        </div>
+                        <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                          {maintenanceStats.activeBDCount > 0 ? (
+                            <>
+                              {maintenanceStats.activeBDPeek}
+                              {maintenanceStats.activeBDCount > 2
+                                ? ` +${maintenanceStats.activeBDCount - 2}`
+                                : ''}{' '}
+                              · Avg {maintenanceStats.avgActiveBDDays}d down
+                            </>
+                          ) : (
+                            <>All closed · {maintenanceStats.completedBDCount} WC</>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="text-right">
+                        <div
+                          className={`text-lg font-bold font-mono-tabular leading-none ${
+                            maintenanceStats.activeBDCount > 0
+                              ? 'text-[#DC2626]'
+                              : 'text-[#16A34A]'
+                          }`}
+                        >
+                          {maintenanceStats.activeBDCount}
+                        </div>
+                        <div className="text-[10px] font-mono-tabular text-slate-400 mt-0.5">
+                          / {maintenanceStats.totalBDCount} logs
+                        </div>
+                      </div>
+                      <ChevronRight
+                        className="w-4 h-4 text-slate-400 group-hover:text-[#9A6B00] transition-colors"
+                        aria-hidden="true"
+                      />
+                    </div>
+                  </button>
+
+                  {/* Pending PM Service Notification */}
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab('PM SERVICE')}
+                    className={`w-full text-left bg-white border rounded-md px-3 py-2.5 flex items-center justify-between gap-3 transition-colors cursor-pointer group ${
+                      maintenanceStats.pendingPMCount > 0
+                        ? 'border-amber-200 hover:border-[#D97706] hover:bg-[#FFFBEB]/50'
+                        : 'border-slate-200 hover:border-[#16A34A]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className={`w-9 h-9 rounded-md shrink-0 flex items-center justify-center ${
+                          maintenanceStats.pendingPMCount > 0
+                            ? 'bg-[#FFFBEB] text-[#D97706]'
+                            : 'bg-[#F0FDF4] text-[#16A34A]'
+                        }`}
+                      >
+                        {maintenanceStats.pendingPMCount > 0 ? (
+                          <Clock className="w-4 h-4" aria-hidden="true" />
+                        ) : (
+                          <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-slate-900 truncate group-hover:text-[#9A6B00]">
+                          Pending PM Service
+                        </div>
+                        <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                          {maintenanceStats.pendingPMCount > 0 ? (
+                            <>
+                              {maintenanceStats.nextPMUnit
+                                ? `Next: ${maintenanceStats.nextPMUnit}${
+                                    maintenanceStats.nextPMDate
+                                      ? ` (${formatCompactDate(maintenanceStats.nextPMDate)})`
+                                      : ''
+                                  }`
+                                : 'Scheduled due'}{' '}
+                              · {maintenanceStats.completedPMCount} done
+                            </>
+                          ) : (
+                            <>All PM up to date · {maintenanceStats.completedPMCount} done</>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="text-right">
+                        <div
+                          className={`text-lg font-bold font-mono-tabular leading-none ${
+                            maintenanceStats.pendingPMCount > 0
+                              ? 'text-[#D97706]'
+                              : 'text-[#16A34A]'
+                          }`}
+                        >
+                          {maintenanceStats.pendingPMCount}
+                        </div>
+                        <div className="text-[10px] font-mono-tabular text-slate-400 mt-0.5">
+                          / {maintenanceStats.totalPMCount} sched
+                        </div>
+                      </div>
+                      <ChevronRight
+                        className="w-4 h-4 text-slate-400 group-hover:text-[#9A6B00] transition-colors"
+                        aria-hidden="true"
+                      />
+                    </div>
+                  </button>
                 </div>
               </div>
             </div>
@@ -889,9 +1051,9 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       {/* Vehicle List Matching Active Filters (Mirroring Dashboard Bottom Grid) */}
       <section className="bg-white border border-slate-200/90 rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(11,62,94,0.06)] print:border-none print:rounded-none print:shadow-none">
         {/* Print-only corporate report header */}
-        <div className="hidden print:block pb-3 mb-3 border-b-2 border-[#0B3E5E]">
+        <div className="hidden print:block pb-3 mb-3 border-b-2 border-[#FFC000]">
           <div className="flex items-baseline justify-between gap-4">
-            <h1 className="text-base font-bold text-[#0B3E5E]">
+            <h1 className="text-base font-bold text-slate-900">
               FLEET REGISTER — Matching Document Expiry Records
             </h1>
             <span className="text-xs font-mono-tabular text-slate-600">
@@ -939,9 +1101,9 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                 )
               }
               disabled={metrics.matchingItems.length === 0}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#0B3E5E] hover:bg-[#082F49] border-b-2 border-[#22C55E] text-white rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#FFC000] hover:bg-[#E6AD00] border-b-2 border-[#B38600] text-slate-950 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <FileDown className="w-3.5 h-3.5 text-[#00B8EE]" aria-hidden="true" />
+              <FileDown className="w-3.5 h-3.5 text-slate-900" aria-hidden="true" />
               <span>Print PDF</span>
             </button>
           </div>

@@ -3,6 +3,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  Clock,
   FileText,
   LayoutDashboard,
   Truck,
@@ -21,6 +22,7 @@ interface SidebarNavProps {
   counts: {
     downListUnits: number;
     documents: number;
+    masterUnits: number;
     pendingPM: number;
     activeBD: number;
   };
@@ -46,9 +48,15 @@ const NAV_ITEMS: {
     countKey: 'documents',
   },
   {
-    id: 'MASTER & PM',
-    label: 'Master & PM',
+    id: 'MASTER',
+    label: 'Master Fleet',
     icon: Truck,
+    countKey: 'masterUnits',
+  },
+  {
+    id: 'PM SERVICE',
+    label: 'PM Service',
+    icon: Clock,
     countKey: 'pendingPM',
   },
   { id: 'BD', label: 'Breakdowns', icon: Wrench, countKey: 'activeBD' },
@@ -75,10 +83,10 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
     const isCollapsed = !isMobile && collapsed;
 
     return (
-      <div className="flex flex-col h-full bg-[#0B3E5E] text-white select-none">
+      <div className="flex flex-col h-full bg-[#FFC000] text-slate-950 select-none">
         {/* Brand Header */}
         <div
-          className={`h-14 flex items-center border-b border-[#165378] shrink-0 ${
+          className={`h-14 flex items-center border-b border-slate-900/15 shrink-0 ${
             isCollapsed ? 'px-2 justify-center' : 'px-4 justify-between gap-2'
           }`}
         >
@@ -86,12 +94,12 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
             <button
               type="button"
               onClick={() => handleSelect('DASHBOARD')}
-              className="text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00B8EE] rounded cursor-pointer"
+              className="text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 rounded cursor-pointer"
             >
-              <div className="font-display text-sm font-bold tracking-tight text-white whitespace-nowrap">
+              <div className="font-display text-sm font-bold tracking-tight text-slate-950 whitespace-nowrap">
                 FLEET REGISTER
               </div>
-              <div className="font-mono-tabular text-[11px] font-semibold text-[#00B8EE] whitespace-nowrap">
+              <div className="font-mono-tabular text-[11px] font-semibold text-[#78350F] whitespace-nowrap">
                 PLS00015
               </div>
             </button>
@@ -102,7 +110,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               type="button"
               onClick={onCloseMobile}
               aria-label="Close navigation menu"
-              className="p-1.5 text-sky-100 hover:text-white hover:bg-[#144F74] rounded-md cursor-pointer"
+              className="p-1.5 text-slate-900 hover:text-slate-950 hover:bg-slate-900/10 rounded-md cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -113,7 +121,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               title={isCollapsed ? 'Open side menu' : 'Close side menu'}
               aria-label={isCollapsed ? 'Open side menu' : 'Close side menu'}
               aria-expanded={!isCollapsed}
-              className={`text-[#00B8EE] hover:text-white hover:bg-[#144F74] rounded-md transition-colors cursor-pointer flex items-center justify-center ${
+              className={`text-slate-950 hover:bg-slate-900/10 rounded-md transition-colors cursor-pointer flex items-center justify-center ${
                 isCollapsed ? 'w-10 h-10' : 'p-1.5'
               }`}
             >
@@ -142,20 +150,20 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                 type="button"
                 onClick={() => handleSelect(item.id)}
                 title={isCollapsed ? item.label : undefined}
-                className={`w-full flex items-center rounded-md text-sm transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00B8EE] ${
+                className={`w-full flex items-center rounded-md text-sm transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 ${
                   isCollapsed
                     ? 'justify-center px-2 py-2.5'
                     : 'justify-between px-3 py-2.5'
                 } ${
                   isActive
-                    ? 'bg-[#082F49] text-white border-b-2 border-[#22C55E] font-semibold'
-                    : 'text-sky-100/85 hover:bg-[#144F74] hover:text-white font-medium'
+                    ? 'bg-white text-slate-950 shadow-xs font-semibold'
+                    : 'text-slate-900 hover:bg-white/45 hover:text-slate-950 font-medium'
                 }`}
               >
                 <span className="flex items-center gap-3 min-w-0">
                   <Icon
                     className={`w-4 h-4 shrink-0 ${
-                      isActive ? 'text-[#22C55E]' : 'text-[#00B8EE]'
+                      isActive ? 'text-[#B45309]' : 'text-[#78350F]'
                     }`}
                   />
                   {!isCollapsed && (
@@ -167,7 +175,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                 {!isCollapsed && countVal !== undefined && (
                   <span
                     className={`text-xs font-mono-tabular shrink-0 ml-2 font-semibold ${
-                      isActive ? 'text-[#22C55E]' : 'text-[#7DD3FC]'
+                      isActive ? 'text-[#92400E]' : 'text-[#78350F]'
                     }`}
                   >
                     {countVal}
@@ -180,16 +188,16 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
 
         {/* Quiet Footer Summary */}
         {!isCollapsed && (
-          <div className="px-4 py-3 border-t border-[#165378] text-[11px] text-sky-200/80 space-y-1">
+          <div className="px-4 py-3 border-t border-slate-900/15 text-[11px] text-slate-900 space-y-1">
             <div className="flex justify-between">
               <span className="font-medium">Pending PMs</span>
-              <span className="font-mono-tabular text-[#FBBF24] font-semibold">
+              <span className="font-mono-tabular text-[#991B1B] font-bold">
                 {counts.pendingPM}
               </span>
             </div>
             <div className="flex justify-between">
               <span className="font-medium">Active Breakdowns</span>
-              <span className="font-mono-tabular text-[#00B8EE] font-semibold">
+              <span className="font-mono-tabular text-slate-950 font-bold">
                 {counts.activeBD}
               </span>
             </div>
@@ -203,7 +211,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
     <>
       {/* Desktop Sticky Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 sticky top-0 h-screen z-40 border-r border-[#082F49] transition-[width] duration-150 no-print ${
+        className={`hidden lg:flex flex-col shrink-0 sticky top-0 h-screen z-40 border-r border-[#D9A300] transition-[width] duration-150 no-print ${
           collapsed ? 'w-16' : 'w-52'
         }`}
       >

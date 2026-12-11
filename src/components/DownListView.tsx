@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Copy, FileSpreadsheet, Printer } from 'lucide-react';
+import { FileSpreadsheet, Printer } from 'lucide-react';
 import {
   DOCUMENT_TYPES,
   FleetWorkbookData,
@@ -27,7 +27,6 @@ type DisplayMode = 'MATCHING STATUS ONLY' | 'ALL DOCUMENTS';
 export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => {
   const [displayMode, setDisplayMode] =
     useState<DisplayMode>('MATCHING STATUS ONLY');
-  const [copied, setCopied] = useState(false);
 
   const metrics = useMemo(
     () => computeDashboardMetrics(data, filters),
@@ -36,60 +35,12 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
 
   const monthHeading = `${MONTH_NAMES[filters.month]} ${filters.year}`;
 
-  const handleCopyAlertSummary = async () => {
-    const lines: string[] = [];
-    lines.push(`*SOHAR FLEETS (PLS00015) – ${filters.listStatus.toUpperCase()} ALERT*`);
-    lines.push(
-      `Period: ${monthHeading} | Document: ${filters.documentType} | Vendor: ${filters.vendor} | Type: ${filters.equipmentType}`
-    );
-    lines.push(`Total Units Listed: ${metrics.downListUnits.length}`);
-    lines.push('');
-
-    metrics.downListUnits.forEach((u, idx) => {
-      const unitLabel =
-        u.docRecord.unitNumber && u.docRecord.unitNumber !== 'NIL'
-          ? `${u.docRecord.unitNumber} (${u.docRecord.regNo})`
-          : `REG ${u.docRecord.regNo}`;
-      const matchedDocs: string[] = [];
-      for (const dt of DOCUMENT_TYPES) {
-        const val = u.docRecord.docs[dt];
-        const bucket = classifyExpiryDate(val, filters.month, filters.year);
-        if (!bucket) continue;
-        const matchesDoc =
-          filters.documentType === 'ALL' || filters.documentType === dt;
-        if (bucket === filters.listStatus && matchesDoc) {
-          matchedDocs.push(`${dt}: ${formatDisplayDate(val)}`);
-        }
-      }
-      lines.push(
-        `${idx + 1}. *${unitLabel}* – ${u.docRecord.description} [${u.resolvedVendor}]`
-      );
-      lines.push(`   Docs: ${matchedDocs.join(' | ')}`);
-    });
-
-    try {
-      await navigator.clipboard.writeText(lines.join('\n'));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
-    } catch {
-      // Fallback textarea copy
-      const ta = document.createElement('textarea');
-      ta.value = lines.join('\n');
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
-    }
-  };
-
   return (
     <div className="space-y-4">
       {/* Action & Toggle Bar (Title & filter summary remain visible in print) */}
-      <div className="bg-white border border-slate-200/90 rounded-lg p-4 shadow-[0_1px_2px_rgba(11,62,94,0.06)] flex flex-wrap items-center justify-between gap-4 print:border-0 print:border-b-2 print:border-[#0B3E5E] print:rounded-none print:px-0 print:py-2 print:shadow-none">
+      <div className="bg-white border border-slate-200/90 rounded-lg p-4 shadow-[0_1px_2px_rgba(11,62,94,0.06)] flex flex-wrap items-center justify-between gap-4 print:border-0 print:border-b-2 print:border-[#FFC000] print:rounded-none print:px-0 print:py-2 print:shadow-none">
         <div>
-          <h1 className="text-base font-bold text-[#16A34A] print:text-[#0B3E5E]">
+          <h1 className="text-base font-bold text-[#16A34A] print:text-slate-900">
             Down List / Compliance Action List ({monthHeading})
           </h1>
           <p className="text-xs text-slate-500 mt-0.5 print:text-slate-700">
@@ -119,7 +70,7 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
               onClick={() => setDisplayMode('MATCHING STATUS ONLY')}
               className={`px-3 py-1.5 text-xs font-semibold rounded transition-colors whitespace-nowrap cursor-pointer ${
                 displayMode === 'MATCHING STATUS ONLY'
-                  ? 'bg-[#0B3E5E] text-white border-b-2 border-[#22C55E]'
+                  ? 'bg-[#FFC000] text-slate-950 border-b-2 border-[#B38600]'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -130,7 +81,7 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
               onClick={() => setDisplayMode('ALL DOCUMENTS')}
               className={`px-3 py-1.5 text-xs font-semibold rounded transition-colors whitespace-nowrap cursor-pointer ${
                 displayMode === 'ALL DOCUMENTS'
-                  ? 'bg-[#0B3E5E] text-white border-b-2 border-[#22C55E]'
+                  ? 'bg-[#FFC000] text-slate-950 border-b-2 border-[#B38600]'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -140,30 +91,12 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
 
           <button
             type="button"
-            onClick={handleCopyAlertSummary}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white border border-[#0099D4] text-[#0284C7] hover:bg-[#F0F9FF] rounded-md transition-colors whitespace-nowrap cursor-pointer"
-          >
-            {copied ? (
-              <>
-                <Check className="w-3.5 h-3.5 text-[#16A34A]" aria-hidden="true" />
-                <span className="text-[#16A34A]">Copied Summary</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Copy WhatsApp / Email Alert</span>
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
             onClick={() =>
               exportDownListWorkbook(metrics.downListUnits, filters, displayMode)
             }
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#0B3E5E] hover:bg-[#082F49] border-b-2 border-[#22C55E] text-white rounded-md transition-colors whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#FFC000] hover:bg-[#E6AD00] border-b-2 border-[#B38600] text-slate-950 rounded-md transition-colors whitespace-nowrap cursor-pointer"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-[#00B8EE]" aria-hidden="true" />
+            <FileSpreadsheet className="w-3.5 h-3.5 text-slate-900" aria-hidden="true" />
             <span>Export Down List (.xlsx)</span>
           </button>
 
@@ -214,7 +147,7 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
                 <col key={dt} className="w-[4.9%]" />
               ))}
             </colgroup>
-            <thead className="sticky top-0 z-20 bg-[#0B3E5E] text-white border-b-2 border-[#22C55E] print:static">
+            <thead className="sticky top-0 z-20 bg-[#FFC000] text-slate-950 border-b-2 border-[#C79200] print:static">
               <tr>
                 <th className="py-2 px-1 text-center font-semibold">SL#</th>
                 <th className="py-2 px-1.5 text-left font-semibold">UNIT NO</th>
@@ -227,7 +160,7 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
                 {DOCUMENT_TYPES.map((dt) => (
                   <th
                     key={dt}
-                    className="py-2 px-0.5 text-center font-semibold leading-tight break-words text-[9px] xl:text-[10px] border-l border-[#165378]"
+                    className="py-2 px-0.5 text-center font-semibold leading-tight break-words text-[9px] xl:text-[10px] border-l border-slate-900/15"
                     title={dt}
                   >
                     {dt === 'SPEEDLIMIT'
