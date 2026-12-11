@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { AlertOctagon, CalendarClock, RotateCw, Search, X } from 'lucide-react';
-import { DOCUMENT_TYPES, DocumentRecord } from '../types/fleet';
+import { DocumentRecord } from '../types/fleet';
 import {
   formatDisplayDate,
   getMonthBoundaries,
@@ -8,6 +8,7 @@ import {
   parseFleetDate,
   toISODate,
 } from '../utils/dateUtils';
+import { getAllRegisterExpiryValues } from '../utils/fleetEngine';
 
 export type DocumentAlertFilter = 'ALL' | 'EXPIRED_NOW' | 'EXPIRING_THIS_MONTH';
 
@@ -42,8 +43,8 @@ export const DocumentRegisterTopBar: React.FC<DocumentRegisterTopBarProps> = ({
       let unitHasExpired = false;
       let unitHasThisMonth = false;
 
-      for (const dt of DOCUMENT_TYPES) {
-        const iso = parseFleetDate(rec.docs[dt]);
+      for (const rawVal of getAllRegisterExpiryValues(rec)) {
+        const iso = parseFleetDate(rawVal);
         if (!iso) continue;
         if (iso < todayISO) {
           expiredDocsCount += 1;

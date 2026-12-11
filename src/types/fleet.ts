@@ -68,6 +68,16 @@ export interface MasterUnit {
   remark: string;
 }
 
+export const EXTRA_REGISTER_DOC_TYPES = [
+  'WIRE ROPE',
+  'HAND RAIL MPI',
+  'Technical Specifcation',
+  'Relife Value',
+  'Center of Gravity',
+] as const;
+
+export type ExtraRegisterDocType = (typeof EXTRA_REGISTER_DOC_TYPES)[number];
+
 export interface DocumentRecord {
   id: string;
   slNo: number;
@@ -75,6 +85,14 @@ export interface DocumentRecord {
   unitNumber: string;
   regNo: string;
   description: string;
+  make?: string;
+  hireSub?: string;
+  category?: string;
+  model?: string;
+  ivmsInstalledBy?: string;
+  dfmsInstalledBy2?: string;
+  mobDate?: string;
+  extraDocs?: Partial<Record<ExtraRegisterDocType, string>>;
   docs: Record<DocumentType, string>;
 }
 

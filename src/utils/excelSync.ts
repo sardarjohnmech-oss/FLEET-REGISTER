@@ -6,6 +6,8 @@ import {
   DocumentRecord,
   DocumentType,
   EnrichedDocumentUnit,
+  EXTRA_REGISTER_DOC_TYPES,
+  ExtraRegisterDocType,
   FleetWorkbookData,
   GlobalFilters,
   MasterUnit,
@@ -193,33 +195,72 @@ export function parseExcelWorkbook(
       header: 1,
       defval: '',
     });
-    const hIdx = findHeaderRow(rows, ['UNITNUMBER', 'ROP', 'RAS', 'VOC', 'IVMS']);
+    const hIdx = findHeaderRow(rows, ['UNITNUMBER', 'VEHEQPTDESCRIPTION', 'REGNO', 'ROP', 'RAS', 'VOC', 'IVMS']);
     const colMap = buildColIndexMap(rows[hIdx] || []);
     let seq = 1;
+    const docAliases: Partial<Record<DocumentType, string[]>> = {
+      TPI: ['TPI', 'TP'],
+      'LOAD TEST': ['LOAD TEST', 'Load Test'],
+      'CIVIL DEFENCE': ['CIVIL DEFENCE', 'Civil Defance', 'Civil Defence'],
+      SPEEDLIMIT: ['SPEEDLIMIT', 'SPEED LIMITER', 'SPEED LIMIT'],
+    };
+    const extraAliases: Record<ExtraRegisterDocType, string[]> = {
+      'WIRE ROPE': ['WIRE ROPE'],
+      'HAND RAIL MPI': ['HAND RAIL MPI'],
+      'Technical Specifcation': ['Technical Specifcation', 'Technical Specification'],
+      'Relife Value': ['Relife Value', 'Relief Valve'],
+      'Center of Gravity': ['Center of Gravity'],
+    };
+
     for (let r = hIdx + 1; r < rows.length; r++) {
       const row = rows[r];
       if (!Array.isArray(row)) continue;
       const unitNumber = cleanStr(
-        getCellByAliases(row, colMap, ['Unit Number', 'UNIT NO'])
+        getCellByAliases(row, colMap, ['Unit Number', 'UNIT NO', 'UNIT'])
       );
-      const regNo = cleanStr(getCellByAliases(row, colMap, ['REG#', 'REG NO']));
-      const description = cleanStr(getCellByAliases(row, colMap, ['Description']));
-      if (!unitNumber && !regNo && !description) continue;
+      const regNo = cleanStr(getCellByAliases(row, colMap, ['REG NO', 'REG#', 'REG']));
+      const description = cleanStr(
+        getCellByAliases(row, colMap, ['VEH / EQPT DESCRIPTION', 'Description'])
+      );
+      const model = cleanStr(getCellByAliases(row, colMap, ['MODEL', 'Model']));
+      if (!unitNumber && !regNo && !description && !model) continue;
 
       const docs = createEmptyDocsMap();
       for (const dt of DOCUMENT_TYPES) {
-        const val = getCellByAliases(row, colMap, [dt]);
+        const val = getCellByAliases(row, colMap, docAliases[dt] || [dt]);
         docs[dt] = parseDocCellValue(val);
       }
-      const slRaw = Number(cleanStr(getCellByAliases(row, colMap, ['Sl.No', 'SL#'])));
+      const extraDocs: Partial<Record<ExtraRegisterDocType, string>> = {};
+      for (const edt of EXTRA_REGISTER_DOC_TYPES) {
+        const val = getCellByAliases(row, colMap, extraAliases[edt]);
+        const parsed = parseDocCellValue(val);
+        if (parsed !== '*') {
+          extraDocs[edt] = parsed;
+        }
+      }
+
+      const slRaw = Number(cleanStr(getCellByAliases(row, colMap, ['SL NO', 'Sl.No', 'SL#'])));
+      const mobRaw = getCellByAliases(row, colMap, ['MOB DATE']);
+      const mobParsed = parseDocCellValue(mobRaw);
 
       documents.push({
-        id: `doc-${seq}-${unitNumber || regNo}`,
+        id: `doc-${seq}-${unitNumber || regNo || model}`,
         slNo: slRaw > 0 ? slRaw : seq,
-        company: cleanStr(getCellByAliases(row, colMap, ['Company', 'Vendor'])) || 'STS',
-        unitNumber: unitNumber || 'NIL',
+        company: cleanStr(getCellByAliases(row, colMap, ['VENDER', 'VENDOR', 'Company'])) || 'STS',
+        unitNumber: unitNumber || model || 'NIL',
         regNo: regNo || 'NIL',
         description,
+        make: cleanStr(getCellByAliases(row, colMap, ['MAKE'])) || undefined,
+        hireSub: cleanStr(getCellByAliases(row, colMap, ['Hire/Sub', 'HIRE/SUB'])) || undefined,
+        category: cleanStr(getCellByAliases(row, colMap, ['CATEGORY', 'Category'])) || undefined,
+        model: model || undefined,
+        ivmsInstalledBy: cleanStr(getCellByAliases(row, colMap, ['IVMS INSTALLED BY'])) || undefined,
+        dfmsInstalledBy2:
+          cleanStr(
+            getCellByAliases(row, colMap, ['DFMS INSTALLED BY2', 'DFMS INSTALLED BY 2', 'DFMS INSTALLED BY'])
+          ) || undefined,
+        mobDate: mobParsed !== '*' ? mobParsed : undefined,
+        extraDocs: Object.keys(extraDocs).length > 0 ? extraDocs : undefined,
         docs,
       });
       seq++;
@@ -414,17 +455,39 @@ export function exportFullWorkbook(data: FleetWorkbookData): void {
 
   // 2. DOCUMENTS
   const docRows = data.documents.map((d) => {
-    const row: Record<string, string | number> = {
-      'Sl.No': d.slNo,
-      Company: d.company,
-      'Unit Number': d.unitNumber,
-      'REG#': d.regNo,
-      Description: d.description,
+    const fmt = (val?: string) => {
+      if (!val || val === '*') return '*';
+      if (val.toUpperCase() === 'AV') return 'AV';
+      return formatDisplayDate(val);
     };
-    for (const dt of DOCUMENT_TYPES) {
-      const val = d.docs[dt];
-      row[dt] = val === '*' || val === 'AV' ? val : formatDisplayDate(val);
-    }
+    const row: Record<string, string | number> = {
+      'SL NO': d.slNo,
+      MAKE: d.make || '',
+      'Hire/Sub': d.hireSub || '',
+      VENDER: d.company,
+      CATEGORY: d.category || '',
+      'VEH / EQPT DESCRIPTION': d.description,
+      'REG NO': d.regNo,
+      MODEL: d.model || d.unitNumber,
+      ROP: fmt(d.docs.ROP),
+      RAS: fmt(d.docs.RAS),
+      VOC: fmt(d.docs.VOC),
+      DFMS: fmt(d.docs.DFMS),
+      TP: fmt(d.docs.TPI),
+      'Load Test': fmt(d.docs['LOAD TEST']),
+      'WIRE ROPE': fmt(d.extraDocs?.['WIRE ROPE']),
+      'HAND RAIL MPI': fmt(d.extraDocs?.['HAND RAIL MPI']),
+      MPI: fmt(d.docs.MPI),
+      IVMS: fmt(d.docs.IVMS),
+      'Technical Specifcation': fmt(d.extraDocs?.['Technical Specifcation']),
+      'Civil Defance': fmt(d.docs['CIVIL DEFENCE']),
+      'Relife Value': fmt(d.extraDocs?.['Relife Value']),
+      'IVMS INSTALLED BY': d.ivmsInstalledBy || '*',
+      'DFMS INSTALLED BY2': d.dfmsInstalledBy2 || '*',
+      'SPEED LIMITER': fmt(d.docs.SPEEDLIMIT),
+      'Center of Gravity': fmt(d.extraDocs?.['Center of Gravity']),
+      'MOB DATE': fmt(d.mobDate),
+    };
     return row;
   });
   const wsDocs = XLSX.utils.json_to_sheet(docRows);

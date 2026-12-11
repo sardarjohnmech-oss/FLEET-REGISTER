@@ -4,7 +4,9 @@ import {
   DocumentType,
   EnrichedDocumentUnit,
   EquipmentType,
+  EQUIPMENT_TYPES,
   EXPIRY_BUCKETS,
+  EXTRA_REGISTER_DOC_TYPES,
   ExpiryBucket,
   FLEET_CATEGORIES,
   FleetCategory,
@@ -563,4 +565,111 @@ export function getBucketBadgeClasses(bucket: ExpiryBucket): {
 
 export function getBucketOrderIndex(bucket: ExpiryBucket): number {
   return EXPIRY_BUCKETS.indexOf(bucket);
+}
+
+const KNOWN_MAKES = [
+  'ASHOK LEYLAND',
+  'ATLAS COPCO',
+  'ATLAS CO',
+  'MITSUBISHI',
+  'CATERPILLAR',
+  'TOYOTA',
+  'TADANO',
+  'KOMATSU',
+  'MANITOU',
+  'HYUNDAI',
+  'GORICA',
+  'MAMMUT',
+  'MILLER',
+  'PERKINS',
+  'KUBOTA',
+  'ISUZU',
+  'NISSAN',
+  'HONDA',
+  'ASTRA',
+  'HINO',
+  'XCMG',
+  'JCB',
+  'CAT',
+  'MAN',
+  'UD',
+];
+
+export function inferMake(description: string): string {
+  const upper = (description || '').trim().toUpperCase();
+  if (!upper) return '—';
+  for (const brand of KNOWN_MAKES) {
+    if (brand === 'MAN') {
+      if (/\bMAN\b/.test(upper)) return 'MAN';
+      continue;
+    }
+    if (brand === 'UD') {
+      if (/\bUD\b/.test(upper) || upper.includes('-UD')) return 'UD';
+      continue;
+    }
+    if (brand === 'CAT') {
+      if (/\bCAT\b/.test(upper)) return 'CAT';
+      continue;
+    }
+    if (upper.includes(brand)) {
+      return brand === 'ATLAS CO' ? 'ATLAS COPCO' : brand;
+    }
+  }
+  if (upper.includes('HIN') || upper.includes('DUTRO')) return 'HINO';
+  if (upper.includes('LAND CRUISER') || upper.includes('PRADO') || upper.includes('HILUX') || upper.includes('COASTER')) {
+    return 'TOYOTA';
+  }
+  if (upper.includes('MTX')) return 'MANITOU';
+  return '—';
+}
+
+export function inferModel(description: string, unitNumber?: string): string {
+  const upper = (description || '').trim().toUpperCase();
+  if (upper) {
+    const modelPatterns: Array<[RegExp, string]> = [
+      [/\bHILUX\b/, 'HILUX'],
+      [/\bPRADO\b/, 'PRADO'],
+      [/\bLAND CRUISER\b/, 'LAND CRUISER'],
+      [/\bCOASTER\b/, 'COASTER'],
+      [/\bROSA\b/, 'ROSA'],
+      [/\bL200\b/, 'L200'],
+      [/\bCANTER\b/, 'CANTER'],
+      [/\bDUTRO\b/, 'DUTRO'],
+      [/\bXZU\s*720L\b|\bHINXU720L\b/, 'XZU720L'],
+      [/\bHINOXZU6\b/, 'XZU6'],
+      [/\bHD9\b/, 'HD9 6X4'],
+      [/\bACCORD\b/, 'ACCORD'],
+      [/\bMTX[- ]?1840\b/, 'MTX1840'],
+      [/\bC3\.3\b/, 'C3.3'],
+      [/\b352\s*CFM\b/, '352CFM'],
+      [/\b2500\s*IG\b/, '2500IG'],
+      [/\b3500\s*IG\b/, '3500IG'],
+      [/\b66 SEATER\b/, '66 SEATER'],
+      [/\b40FT\b/, '40FT'],
+      [/\b(\d+\s*TON)\b/, '$1'],
+      [/\b(\d+\s*KVA)\b/, '$1'],
+    ];
+    for (const [rx, out] of modelPatterns) {
+      const m = rx.exec(upper);
+      if (m) {
+        return out === '$1' ? m[1].replace(/\s+/g, ' ') : out;
+      }
+    }
+  }
+  if (unitNumber && unitNumber !== 'NIL') return unitNumber;
+  return '—';
+}
+
+export function getAllRegisterExpiryValues(rec: DocumentRecord): string[] {
+  const vals: string[] = [];
+  for (const dt of DOCUMENT_TYPES) {
+    vals.push(rec.docs[dt]);
+  }
+  if (rec.extraDocs) {
+    for (const dt of EXTRA_REGISTER_DOC_TYPES) {
+      const v = rec.extraDocs[dt];
+      if (v) vals.push(v);
+    }
+  }
+  return vals;
 }

@@ -216,6 +216,18 @@ export default function App() {
     }));
   };
 
+  const handleUpdateDocumentRecord = (
+    docId: string,
+    patch: Partial<DocumentRecord>
+  ) => {
+    setWorkbook((prev) => ({
+      ...prev,
+      documents: prev.documents.map((d) =>
+        d.id === docId ? { ...d, ...patch } : d
+      ),
+    }));
+  };
+
   const handleAddDocumentUnit = (
     newUnit: Omit<DocumentRecord, 'id' | 'slNo'>
   ) => {
@@ -416,6 +428,7 @@ export default function App() {
             highlightedUnitId={highlightedUnitId}
             onClearHighlight={() => setHighlightedUnitId(null)}
             onUpdateDocumentDate={handleUpdateDocumentDate}
+            onUpdateDocumentRecord={handleUpdateDocumentRecord}
             onAddDocumentUnit={handleAddDocumentUnit}
           />
         )}

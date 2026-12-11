@@ -147,7 +147,7 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
                 <col key={dt} className="w-[4.9%]" />
               ))}
             </colgroup>
-            <thead className="sticky top-0 z-20 bg-[#FFC000] text-slate-950 border-b-2 border-[#C79200] print:static">
+            <thead className="sticky top-0 z-20 bg-[#808080] text-white border-b-2 border-[#595959] print:static">
               <tr>
                 <th className="py-2 px-1 text-center font-semibold">SL#</th>
                 <th className="py-2 px-1.5 text-left font-semibold">UNIT NO</th>
@@ -160,7 +160,7 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
                 {DOCUMENT_TYPES.map((dt) => (
                   <th
                     key={dt}
-                    className="py-2 px-0.5 text-center font-semibold leading-tight break-words text-[9px] xl:text-[10px] border-l border-slate-900/15"
+                    className="py-2 px-0.5 text-center font-semibold leading-tight break-words text-[9px] xl:text-[10px] border-l border-white/20"
                     title={dt}
                   >
                     {dt === 'SPEEDLIMIT'
