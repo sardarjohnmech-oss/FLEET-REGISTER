@@ -228,16 +228,6 @@ export default function App() {
     showToast('success', `Added ${newUnit.unitNumber !== 'NIL' ? newUnit.unitNumber : newUnit.regNo} to Document Register.`);
   };
 
-  const handleTogglePMStatus = (pmId: string) => {
-    setWorkbook((prev) => ({
-      ...prev,
-      pmServices: prev.pmServices.map((pm) =>
-        pm.id === pmId
-          ? { ...pm, status: pm.status === 'PENDING' ? 'COMPLETED' : 'PENDING' }
-          : pm
-      ),
-    }));
-  };
 
   const handleUpdatePMService = (
     pmId: string,
@@ -390,7 +380,6 @@ export default function App() {
             onUpdateFilters={setFilters}
             onNavigateTab={setActiveTab}
             onJumpToEditUnit={handleJumpToEditUnit}
-            onTogglePMStatus={handleTogglePMStatus}
           />
         )}
 
