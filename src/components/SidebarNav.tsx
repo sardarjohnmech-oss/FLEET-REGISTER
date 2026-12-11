@@ -66,6 +66,9 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   const handleSelect = (tab: ActiveTab) => {
     onTabChange(tab);
     onCloseMobile();
+    if (!collapsed) {
+      onToggleCollapse();
+    }
   };
 
   const renderNavContent = (isMobile: boolean) => {
@@ -75,8 +78,8 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
       <div className="flex flex-col h-full bg-[#0F5132] text-white select-none">
         {/* Brand Header */}
         <div
-          className={`h-14 px-4 flex items-center border-b border-white/10 shrink-0 ${
-            isCollapsed ? 'justify-center' : 'justify-between gap-2'
+          className={`h-14 flex items-center border-b border-white/10 shrink-0 ${
+            isCollapsed ? 'px-2 justify-center' : 'px-4 justify-between gap-2'
           }`}
         >
           {!isCollapsed && (
@@ -86,7 +89,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               className="text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 rounded cursor-pointer"
             >
               <div className="font-display text-sm font-bold tracking-tight text-white whitespace-nowrap">
-                SOHAR FLEETS
+                FLEET REGISTER
               </div>
               <div className="font-mono-tabular text-[11px] text-emerald-200/80 whitespace-nowrap">
                 PLS00015
@@ -107,9 +110,12 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
             <button
               type="button"
               onClick={onToggleCollapse}
-              title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="p-1.5 text-emerald-100/80 hover:text-white hover:bg-white/10 rounded-md transition-colors cursor-pointer"
+              title={isCollapsed ? 'Open side menu' : 'Close side menu'}
+              aria-label={isCollapsed ? 'Open side menu' : 'Close side menu'}
+              aria-expanded={!isCollapsed}
+              className={`text-emerald-100/90 hover:text-white hover:bg-white/10 rounded-md transition-colors cursor-pointer flex items-center justify-center ${
+                isCollapsed ? 'w-10 h-10' : 'p-1.5'
+              }`}
             >
               {isCollapsed ? (
                 <ChevronRight className="w-4 h-4" />

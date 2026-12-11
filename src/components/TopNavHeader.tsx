@@ -63,13 +63,13 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
 
           <div className="flex items-center gap-2 text-sm min-w-0">
             <span className="font-display font-bold text-[#0F5132] whitespace-nowrap lg:hidden">
-              SOHAR FLEETS
+              FLEET REGISTER
             </span>
             <span className="text-slate-300 lg:hidden" aria-hidden="true">
               /
             </span>
-            <span className="hidden lg:inline text-slate-500 font-medium whitespace-nowrap">
-              SOHAR FLEETS (PLS00015)
+            <span className="hidden lg:inline text-slate-700 font-display font-bold whitespace-nowrap">
+              FLEET REGISTER
             </span>
             <span className="hidden lg:inline text-slate-300" aria-hidden="true">
               /

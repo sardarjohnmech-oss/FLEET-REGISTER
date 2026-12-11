@@ -73,7 +73,7 @@ export default function App() {
     hasSavedUploadSnapshot
   );
   const [activeTab, setActiveTab] = useState<ActiveTab>('DASHBOARD');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [filters, setFilters] = useState<GlobalFilters>(createDefaultFilters);
   const [highlightedUnitId, setHighlightedUnitId] = useState<string | null>(
