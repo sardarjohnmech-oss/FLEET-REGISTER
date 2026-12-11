@@ -161,7 +161,7 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
               onClick={() => setSubTab('MASTER')}
               className={`px-3.5 py-1.5 text-xs font-semibold rounded transition-colors whitespace-nowrap cursor-pointer ${
                 subTab === 'MASTER'
-                  ? 'bg-[#0F5132] text-white'
+                  ? 'bg-[#0B3E5E] text-white border-b-2 border-[#22C55E]'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -174,7 +174,7 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
               onClick={() => setSubTab('PM')}
               className={`px-3.5 py-1.5 text-xs font-semibold rounded transition-colors whitespace-nowrap cursor-pointer ${
                 subTab === 'PM'
-                  ? 'bg-[#0F5132] text-white'
+                  ? 'bg-[#0B3E5E] text-white border-b-2 border-[#22C55E]'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -189,7 +189,7 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
               aria-label="Filter PM Status"
               value={pmFilterStatus}
               onChange={(e) => setPmFilterStatus(e.target.value as 'ALL' | PMStatus)}
-              className="h-9 px-2.5 text-xs font-medium bg-slate-50 border border-slate-300 rounded-md text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#146C43]"
+              className="h-9 px-2.5 text-xs font-medium bg-slate-50 border border-slate-300 rounded-md text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0096D1] focus:border-[#0096D1]"
             >
               <option value="ALL">All PM Status</option>
               <option value="PENDING">PENDING ({pendingPMCount})</option>
@@ -201,7 +201,7 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
             onClick={() =>
               subTab === 'MASTER' ? setShowAddMaster(true) : setShowAddPM(true)
             }
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#0F5132] hover:bg-[#146C43] text-white rounded-md transition-colors whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#0B3E5E] hover:bg-[#082F49] text-white border-b-2 border-[#22C55E] rounded-md transition-colors whitespace-nowrap cursor-pointer"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             <span>
@@ -232,7 +232,7 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                 <col className="w-[7.2%]" />
                 <col className="w-[7.5%]" />
               </colgroup>
-              <thead className="sticky top-0 z-20 bg-[#0F5132] text-white">
+              <thead className="sticky top-0 z-20 bg-[#0B3E5E] text-white border-b-2 border-[#22C55E]">
                 <tr>
                   <th className="py-2 px-1.5 text-center">Sl.</th>
                   <th className="py-2 px-1.5 text-left">Company</th>
@@ -317,7 +317,7 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                             onUpdateMasterUnit(m.id, { project: e.target.value })
                           }
                           aria-label={`Project for ${m.unitNumber}`}
-                          className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#146C43] rounded focus:outline-none truncate"
+                          className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#0096D1] rounded focus:outline-none truncate"
                         />
                       </td>
                       <td className="py-1.5 px-1">
@@ -328,7 +328,7 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                             onUpdateMasterUnit(m.id, { avLocation: e.target.value })
                           }
                           aria-label={`AV Location for ${m.unitNumber}`}
-                          className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#146C43] rounded focus:outline-none truncate"
+                          className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#0096D1] rounded focus:outline-none truncate"
                         />
                       </td>
                       <td className="py-1.5 px-1">
@@ -341,7 +341,7 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                             })
                           }
                           aria-label={`1st Confirmed By for ${m.unitNumber}`}
-                          className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#146C43] rounded focus:outline-none truncate"
+                          className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#0096D1] rounded focus:outline-none truncate"
                         />
                       </td>
                       <td className="py-1.5 px-1">
@@ -354,7 +354,7 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                             })
                           }
                           aria-label={`2nd Confirmed By for ${m.unitNumber}`}
-                          className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#146C43] rounded focus:outline-none truncate"
+                          className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#0096D1] rounded focus:outline-none truncate"
                         />
                       </td>
                       <td className="py-1.5 px-1">
@@ -366,7 +366,7 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                             onUpdateMasterUnit(m.id, { remark: e.target.value })
                           }
                           aria-label={`Remark for ${m.unitNumber}`}
-                          className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#146C43] rounded focus:outline-none truncate"
+                          className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#0096D1] rounded focus:outline-none truncate"
                         />
                       </td>
                     </tr>
@@ -396,7 +396,7 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                 <col className="w-[9.5%]" />
                 <col className="w-[12.0%]" />
               </colgroup>
-              <thead className="sticky top-0 z-20 bg-[#0F5132] text-white">
+              <thead className="sticky top-0 z-20 bg-[#0B3E5E] text-white border-b-2 border-[#22C55E]">
                 <tr>
                   <th className="py-2 px-1.5 text-center">Sl.</th>
                   <th className="py-2 px-1.5 text-left">Unit No</th>
@@ -460,7 +460,7 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                               })
                             }
                             aria-label={`Last PM Date for ${pm.unitNumber}`}
-                            className="w-full min-w-0 h-7 px-1 text-[11px] font-mono-tabular border border-slate-200 rounded focus:outline-none focus:border-[#146C43]"
+                            className="w-full min-w-0 h-7 px-1 text-[11px] font-mono-tabular border border-slate-200 rounded focus:outline-none focus:border-[#0096D1]"
                           />
                         </td>
                         <td className="py-1.5 px-1">
@@ -473,7 +473,7 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                               })
                             }
                             aria-label={`Next PM Date for ${pm.unitNumber}`}
-                            className={`w-full min-w-0 h-7 px-1 text-[11px] font-mono-tabular border rounded focus:outline-none focus:border-[#146C43] ${
+                            className={`w-full min-w-0 h-7 px-1 text-[11px] font-mono-tabular border rounded focus:outline-none focus:border-[#0096D1] ${
                               isPending
                                 ? 'bg-[#FEF2F2] border-red-200 text-[#DC2626] font-semibold'
                                 : 'border-slate-200 text-slate-800'
@@ -489,7 +489,7 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                                 nextPmType: e.target.value,
                               })
                             }
-                            className="w-full min-w-0 h-7 px-1 text-[11px] border border-slate-200 rounded bg-white focus:outline-none focus:border-[#146C43]"
+                            className="w-full min-w-0 h-7 px-1 text-[11px] border border-slate-200 rounded bg-white focus:outline-none focus:border-[#0096D1]"
                           >
                             {PM_TYPES.map((t) => (
                               <option key={t} value={t}>
@@ -530,7 +530,7 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                               onUpdatePMService(pm.id, { remark: e.target.value })
                             }
                             aria-label={`PM Remark for ${pm.unitNumber}`}
-                            className="w-full min-w-0 px-1.5 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#146C43] rounded focus:outline-none truncate"
+                            className="w-full min-w-0 px-1.5 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#0096D1] rounded focus:outline-none truncate"
                           />
                         </td>
                       </tr>
@@ -560,12 +560,12 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
           aria-modal="true"
         >
           <div className="bg-white border border-slate-200 rounded-lg w-full max-w-xl overflow-hidden">
-            <div className="px-5 py-3.5 bg-[#0F5132] text-white flex items-center justify-between">
+            <div className="px-5 py-3.5 bg-[#0B3E5E] text-white border-b-2 border-[#22C55E] flex items-center justify-between">
               <h2 className="text-sm font-bold">Add Unit to Master Fleet List</h2>
               <button
                 type="button"
                 onClick={() => setShowAddMaster(false)}
-                className="text-emerald-100 hover:text-white cursor-pointer"
+                className="text-sky-200 hover:text-white transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -720,7 +720,7 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-semibold bg-[#0F5132] hover:bg-[#146C43] text-white rounded-md cursor-pointer"
+                  className="px-4 py-2 text-xs font-semibold bg-[#16A34A] hover:bg-[#15803D] text-white rounded-md transition-colors cursor-pointer"
                 >
                   Add Master Unit
                 </button>
@@ -738,12 +738,12 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
           aria-modal="true"
         >
           <div className="bg-white border border-slate-200 rounded-lg w-full max-w-md overflow-hidden">
-            <div className="px-5 py-3.5 bg-[#0F5132] text-white flex items-center justify-between">
+            <div className="px-5 py-3.5 bg-[#0B3E5E] text-white border-b-2 border-[#22C55E] flex items-center justify-between">
               <h2 className="text-sm font-bold">Add PM Service Schedule</h2>
               <button
                 type="button"
                 onClick={() => setShowAddPM(false)}
-                className="text-emerald-100 hover:text-white cursor-pointer"
+                className="text-sky-200 hover:text-white transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -848,7 +848,7 @@ export const MasterAndPMView: React.FC<MasterAndPMViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-semibold bg-[#0F5132] hover:bg-[#146C43] text-white rounded-md cursor-pointer"
+                  className="px-4 py-2 text-xs font-semibold bg-[#16A34A] hover:bg-[#15803D] text-white rounded-md transition-colors cursor-pointer"
                 >
                   Save PM Record
                 </button>

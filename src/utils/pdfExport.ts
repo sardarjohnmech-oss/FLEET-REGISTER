@@ -20,14 +20,18 @@ export function exportMatchingRecordsPdf(
   const monthName = MONTH_NAMES[filters.month];
   const periodLabel = `${monthName} ${filters.year}`;
 
-  // Corporate Emerald Header Band
-  doc.setFillColor(15, 81, 50); // #0F5132
-  doc.rect(0, 0, pageWidth, 22, 'F');
+  // Deep Marine Navy Header Band with Green & Cyan accent strip
+  doc.setFillColor(11, 62, 94); // #0B3E5E
+  doc.rect(0, 0, pageWidth, 21.5, 'F');
+  doc.setFillColor(34, 197, 94); // #22C55E
+  doc.rect(0, 21.5, pageWidth * 0.65, 1, 'F');
+  doc.setFillColor(0, 184, 238); // #00B8EE
+  doc.rect(pageWidth * 0.65, 21.5, pageWidth * 0.35, 1, 'F');
 
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
-  doc.text('SOHAR FLEETS (PLS00015) — Matching Document Expiry Records', 12, 10);
+  doc.text('FLEET REGISTER — Matching Document Expiry Records', 12, 10);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
@@ -102,7 +106,7 @@ export function exportMatchingRecordsPdf(
       overflow: 'linebreak',
     },
     headStyles: {
-      fillColor: [20, 108, 67], // #146C43
+      fillColor: [11, 62, 94], // #0B3E5E
       textColor: [255, 255, 255],
       fontStyle: 'bold',
       fontSize: 8,

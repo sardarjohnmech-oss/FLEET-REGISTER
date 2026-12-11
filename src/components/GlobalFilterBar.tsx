@@ -58,7 +58,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
               id="filter-month"
               value={filters.month}
               onChange={(e) => updateField('month', Number(e.target.value))}
-              className="h-9 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-md text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-[#146C43] focus:border-[#146C43]"
+              className="h-9 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-md text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-[#0096D1] focus:border-[#0096D1]"
             >
               {MONTH_NAMES.map((name, idx) => (
                 <option key={name} value={idx}>
@@ -80,7 +80,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
               id="filter-year"
               value={filters.year}
               onChange={(e) => updateField('year', Number(e.target.value))}
-              className="h-9 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-md text-slate-900 font-medium font-mono-tabular focus:outline-none focus:ring-2 focus:ring-[#146C43] focus:border-[#146C43]"
+              className="h-9 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-md text-slate-900 font-medium font-mono-tabular focus:outline-none focus:ring-2 focus:ring-[#0096D1] focus:border-[#0096D1]"
             >
               {YEARS.map((yr) => (
                 <option key={yr} value={yr}>
@@ -107,7 +107,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
                   e.target.value as GlobalFilters['documentType']
                 )
               }
-              className="h-9 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-md text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-[#146C43] focus:border-[#146C43]"
+              className="h-9 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-md text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-[#0096D1] focus:border-[#0096D1]"
             >
               <option value="ALL">ALL</option>
               {DOCUMENT_TYPES.map((dt) => (
@@ -132,7 +132,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
               onChange={(e) =>
                 updateField('listStatus', e.target.value as ExpiryBucket)
               }
-              className="h-9 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-md text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-[#146C43] focus:border-[#146C43]"
+              className="h-9 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-md text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-[#0096D1] focus:border-[#0096D1]"
             >
               {EXPIRY_BUCKETS.map((b) => (
                 <option key={b} value={b}>
@@ -154,7 +154,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
               id="filter-vendor"
               value={filters.vendor}
               onChange={(e) => updateField('vendor', e.target.value)}
-              className="h-9 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-md text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-[#146C43] focus:border-[#146C43]"
+              className="h-9 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-md text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-[#0096D1] focus:border-[#0096D1]"
             >
               <option value="ALL">ALL</option>
               {vendors.map((v) => (
@@ -182,7 +182,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
                   e.target.value as 'ALL' | EquipmentType
                 )
               }
-              className="h-9 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-md text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-[#146C43] focus:border-[#146C43]"
+              className="h-9 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-md text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-[#0096D1] focus:border-[#0096D1]"
             >
               <option value="ALL">ALL</option>
               {EQUIPMENT_TYPES.map((t) => (
@@ -212,7 +212,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
                 value={filters.searchQuery}
                 onChange={(e) => updateField('searchQuery', e.target.value)}
                 placeholder="Unit, Reg#, Desc..."
-                className="w-full h-9 pl-8 pr-2.5 text-sm bg-slate-50 border border-slate-300 rounded-md text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#146C43] focus:border-[#146C43]"
+                className="w-full h-9 pl-8 pr-2.5 text-sm bg-slate-50 border border-slate-300 rounded-md text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0096D1] focus:border-[#0096D1]"
               />
             </div>
           </div>
@@ -240,7 +240,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
           <button
             type="button"
             onClick={onResetFilters}
-            className="inline-flex items-center gap-1 text-xs font-medium text-[#146C43] hover:text-[#0F5132] whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#0284C7] hover:text-[#16A34A] whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RotateCw className="w-3 h-3" aria-hidden="true" />
             <span>Reset Filters</span>

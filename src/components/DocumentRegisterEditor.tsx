@@ -121,9 +121,9 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="bg-white border border-slate-200 rounded-lg p-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white border border-slate-200/90 rounded-lg p-4 shadow-[0_1px_2px_rgba(11,62,94,0.06)] flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-base font-bold text-slate-900">
+          <h1 className="text-base font-bold text-[#16A34A]">
             Document Register Editor (DOCUMENTS)
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -136,7 +136,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
         <button
           type="button"
           onClick={() => setShowAddModal(true)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#0F5132] hover:bg-[#146C43] text-white rounded-md transition-colors whitespace-nowrap cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#0B3E5E] hover:bg-[#082F49] text-white border-b-2 border-[#22C55E] rounded-md transition-colors whitespace-nowrap cursor-pointer"
         >
           <Plus className="w-4 h-4" aria-hidden="true" />
           <span>Add Unit Row</span>
@@ -156,7 +156,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                 <col key={dt} className="w-[5.2%]" />
               ))}
             </colgroup>
-            <thead className="sticky top-0 z-20 bg-[#0F5132] text-white">
+            <thead className="sticky top-0 z-20 bg-[#0B3E5E] text-white border-b-2 border-[#22C55E]">
               <tr>
                 <th className="py-2 px-1 text-center font-semibold">Sl.</th>
                 <th className="py-2 px-1.5 text-left font-semibold">Company</th>
@@ -168,7 +168,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                 {DOCUMENT_TYPES.map((dt) => (
                   <th
                     key={dt}
-                    className="py-2 px-0.5 text-center font-semibold leading-tight break-words text-[9px] xl:text-[10px] border-l border-emerald-800/40"
+                    className="py-2 px-0.5 text-center font-semibold leading-tight break-words text-[9px] xl:text-[10px] border-l border-[#165378]"
                     title={dt}
                   >
                     {dt === 'SPEEDLIMIT'
@@ -206,8 +206,8 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                       }}
                       className={`transition-colors ${
                         isHighlighted
-                          ? 'bg-emerald-50 ring-2 ring-inset ring-[#146C43]'
-                          : 'hover:bg-slate-50'
+                          ? 'bg-[#E0F2FE]/60 ring-2 ring-inset ring-[#0096D1]'
+                          : 'hover:bg-[#F4F7FA]'
                       }`}
                     >
                       <td className="py-1.5 px-1 text-center font-mono-tabular text-slate-500">
@@ -254,7 +254,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                                 ? `${dt}: ${formatDisplayDate(raw)} — Click to edit`
                                 : 'Click to edit expiry date'
                             }
-                            className={`relative py-1.5 px-0.5 text-center font-mono-tabular whitespace-nowrap border-l border-slate-100 cursor-pointer transition-colors hover:ring-1 hover:ring-inset hover:ring-[#146C43] ${
+                            className={`relative py-1.5 px-0.5 text-center font-mono-tabular whitespace-nowrap border-l border-slate-100 cursor-pointer transition-colors hover:ring-1 hover:ring-inset hover:ring-[#0096D1] ${
                               badge
                                 ? `${badge.bg} ${badge.text} font-medium`
                                 : 'text-slate-400'
@@ -265,7 +265,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                             {isEditing && (
                               <div
                                 onClick={(e) => e.stopPropagation()}
-                                className="absolute right-0 top-full mt-1 z-40 bg-white border border-[#146C43] rounded-md shadow-lg p-1.5 flex items-center gap-1 min-w-[205px]"
+                                className="absolute right-0 top-full mt-1 z-40 bg-white border border-[#0096D1] rounded-md shadow-lg p-1.5 flex items-center gap-1 min-w-[205px]"
                               >
                                 <input
                                   type="date"
@@ -276,13 +276,13 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                                     if (e.key === 'Enter') commitEdit();
                                     if (e.key === 'Escape') setEditingCell(null);
                                   }}
-                                  className="h-7 px-1.5 text-xs border border-slate-300 rounded font-mono-tabular text-slate-900 focus:outline-none focus:border-[#146C43]"
+                                  className="h-7 px-1.5 text-xs border border-slate-300 rounded font-mono-tabular text-slate-900 focus:outline-none focus:border-[#0096D1]"
                                 />
                                 <button
                                   type="button"
                                   onClick={() => commitEdit()}
                                   title="Save Date"
-                                  className="p-1 bg-[#0F5132] text-white rounded hover:bg-[#146C43] cursor-pointer"
+                                  className="p-1 bg-[#16A34A] text-white rounded hover:bg-[#15803D] transition-colors cursor-pointer"
                                 >
                                   <Check className="w-3 h-3" />
                                 </button>
@@ -333,14 +333,14 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
           aria-labelledby="add-doc-unit-title"
         >
           <div className="bg-white border border-slate-200 rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <div className="px-5 py-4 bg-[#0F5132] text-white flex items-center justify-between">
+            <div className="px-5 py-4 bg-[#0B3E5E] text-white border-b-2 border-[#22C55E] flex items-center justify-between">
               <h2 id="add-doc-unit-title" className="text-sm font-bold">
                 Add New Unit to Document Register
               </h2>
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
-                className="text-emerald-100 hover:text-white cursor-pointer"
+                className="text-sky-200 hover:text-white transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -356,7 +356,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                     value={newCompany}
                     onChange={(e) => setNewCompany(e.target.value)}
                     required
-                    className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#146C43]"
+                    className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0096D1] focus:border-[#0096D1]"
                   />
                 </div>
                 <div>
@@ -368,7 +368,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                     value={newUnitNo}
                     onChange={(e) => setNewUnitNo(e.target.value)}
                     placeholder="e.g. VT-901"
-                    className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md font-mono-tabular focus:outline-none focus:ring-2 focus:ring-[#146C43]"
+                    className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md font-mono-tabular focus:outline-none focus:ring-2 focus:ring-[#0096D1] focus:border-[#0096D1]"
                   />
                 </div>
                 <div>
@@ -380,7 +380,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                     value={newRegNo}
                     onChange={(e) => setNewRegNo(e.target.value)}
                     placeholder="e.g. 4412/M.R"
-                    className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md font-mono-tabular focus:outline-none focus:ring-2 focus:ring-[#146C43]"
+                    className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md font-mono-tabular focus:outline-none focus:ring-2 focus:ring-[#0096D1] focus:border-[#0096D1]"
                   />
                 </div>
                 <div>
@@ -393,7 +393,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                     onChange={(e) => setNewDesc(e.target.value)}
                     placeholder="e.g. PICKUP D/C TOYOTA HILUX"
                     required
-                    className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#146C43]"
+                    className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0096D1] focus:border-[#0096D1]"
                   />
                 </div>
               </div>
@@ -417,7 +417,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                             [dt]: e.target.value || '*',
                           })
                         }
-                        className="w-full h-8 px-2 text-xs border border-slate-300 rounded font-mono-tabular focus:outline-none focus:ring-1 focus:ring-[#146C43]"
+                        className="w-full h-8 px-2 text-xs border border-slate-300 rounded font-mono-tabular focus:outline-none focus:ring-1 focus:ring-[#0096D1] focus:border-[#0096D1]"
                       />
                     </div>
                   ))}
@@ -434,7 +434,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-semibold text-white bg-[#0F5132] hover:bg-[#146C43] rounded-md cursor-pointer"
+                  className="px-4 py-2 text-xs font-semibold text-white bg-[#16A34A] hover:bg-[#15803D] rounded-md transition-colors cursor-pointer"
                 >
                   Save Unit to Register
                 </button>

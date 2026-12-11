@@ -24,7 +24,7 @@ export const PWAInstallButton: React.FC = () => {
         type="button"
         onClick={handleClick}
         title="Install Sohar Fleets as a desktop or mobile app icon"
-        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold bg-emerald-50 text-[#0F5132] border border-emerald-200 hover:bg-emerald-100 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold bg-[#00B8EE]/20 text-[#7DD3FC] border border-[#00B8EE]/45 hover:bg-[#00B8EE]/30 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
       >
         <MonitorSmartphone className="w-3.5 h-3.5" aria-hidden="true" />
         <span className="hidden sm:inline">
@@ -40,7 +40,7 @@ export const PWAInstallButton: React.FC = () => {
           aria-labelledby="pwa-install-guide-title"
         >
           <div className="w-full max-w-md bg-white border border-slate-200 rounded-lg overflow-hidden shadow-lg">
-            <div className="px-5 py-3.5 bg-[#0F5132] text-white flex items-center justify-between">
+            <div className="px-5 py-3.5 bg-[#0B3E5E] border-b-2 border-[#22C55E] text-white flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <img
                   src="/pwa-192x192.png"
@@ -48,13 +48,13 @@ export const PWAInstallButton: React.FC = () => {
                   className="w-7 h-7 rounded"
                 />
                 <h2 id="pwa-install-guide-title" className="text-sm font-bold">
-                  Install Sohar Fleets as App Icon
+                  Install Fleet Register as App Icon
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setShowGuide(false)}
-                className="text-emerald-100 hover:text-white cursor-pointer"
+                className="text-sky-200 hover:text-white cursor-pointer"
                 aria-label="Close install instructions"
               >
                 <X className="w-4 h-4" />
@@ -64,7 +64,7 @@ export const PWAInstallButton: React.FC = () => {
             <div className="p-5 space-y-4 text-xs sm:text-sm text-slate-700">
               <div className="space-y-1.5">
                 <div className="font-semibold text-slate-900 flex items-center gap-1.5">
-                  <MonitorSmartphone className="w-4 h-4 text-[#0F5132]" />
+                  <MonitorSmartphone className="w-4 h-4 text-[#0284C7]" />
                   <span>Windows / Mac (Chrome or Edge)</span>
                 </div>
                 <ol className="list-decimal list-inside space-y-1 text-slate-600 pl-1">
@@ -83,7 +83,7 @@ export const PWAInstallButton: React.FC = () => {
 
               <div className="border-t border-slate-100 pt-3 space-y-1.5">
                 <div className="font-semibold text-slate-900 flex items-center gap-1.5">
-                  <Smartphone className="w-4 h-4 text-[#0F5132]" />
+                  <Smartphone className="w-4 h-4 text-[#0284C7]" />
                   <span>Android (Chrome)</span>
                 </div>
                 <ol className="list-decimal list-inside space-y-1 text-slate-600 pl-1">
@@ -97,7 +97,7 @@ export const PWAInstallButton: React.FC = () => {
 
               <div className="border-t border-slate-100 pt-3 space-y-1.5">
                 <div className="font-semibold text-slate-900 flex items-center gap-1.5">
-                  <Smartphone className="w-4 h-4 text-[#0F5132]" />
+                  <Smartphone className="w-4 h-4 text-[#0284C7]" />
                   <span>iPhone / iPad (Safari)</span>
                 </div>
                 <ol className="list-decimal list-inside space-y-1 text-slate-600 pl-1">
@@ -114,7 +114,7 @@ export const PWAInstallButton: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowGuide(false)}
-                className="px-4 py-2 text-xs font-semibold bg-[#0F5132] hover:bg-[#146C43] text-white rounded-md cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold bg-[#0B3E5E] hover:bg-[#082F49] text-white rounded-md cursor-pointer"
               >
                 Got it
               </button>

@@ -48,7 +48,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   };
 
   return (
-    <header className="bg-white text-slate-900 border-b border-slate-200 sticky top-0 z-30 no-print">
+    <header className="bg-[#0B3E5E] text-white border-b-2 border-[#22C55E] sticky top-0 z-30 no-print">
       <div className="w-full px-3 sm:px-5 h-14 flex items-center justify-between gap-3">
         {/* Left: Mobile Menu Button + Breadcrumb / Current Section */}
         <div className="flex items-center gap-3 min-w-0">
@@ -56,25 +56,25 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             type="button"
             onClick={onOpenMobileMenu}
             aria-label="Open navigation menu"
-            className="lg:hidden p-2 -ml-1.5 text-slate-600 hover:text-[#0F5132] hover:bg-slate-100 rounded-md cursor-pointer"
+            className="lg:hidden p-2 -ml-1.5 text-sky-100 hover:text-white hover:bg-[#144F74] rounded-md cursor-pointer"
           >
             <Menu className="w-5 h-5" />
           </button>
 
           <div className="flex items-center gap-2 text-sm min-w-0">
-            <span className="font-display font-bold text-[#0F5132] whitespace-nowrap lg:hidden">
-              FLEET REGISTER
+            <span className="font-display font-bold text-white whitespace-nowrap lg:hidden">
+              FLEET <span className="text-[#00B8EE]">REGISTER</span>
             </span>
-            <span className="text-slate-300 lg:hidden" aria-hidden="true">
+            <span className="text-[#22C55E] font-bold lg:hidden" aria-hidden="true">
               /
             </span>
-            <span className="hidden lg:inline text-slate-700 font-display font-bold whitespace-nowrap">
-              FLEET REGISTER
+            <span className="hidden lg:inline font-display font-bold text-white whitespace-nowrap">
+              FLEET <span className="text-[#00B8EE]">REGISTER</span>
             </span>
-            <span className="hidden lg:inline text-slate-300" aria-hidden="true">
+            <span className="hidden lg:inline text-[#22C55E] font-bold" aria-hidden="true">
               /
             </span>
-            <h1 className="font-display font-semibold text-slate-900 truncate whitespace-nowrap">
+            <h1 className="font-display font-medium text-sky-100 truncate whitespace-nowrap">
               {TAB_TITLES[activeTab]}
             </h1>
           </div>
@@ -94,10 +94,10 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             type="button"
             onClick={handleRefreshClick}
             title="Refresh dashboard, tables, and recalculated metrics"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold bg-[#124D72] text-white border border-[#1D6794] hover:bg-[#175D88] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RefreshCw
-              className={`w-3.5 h-3.5 text-[#0F5132] transition-transform duration-500 ${
+              className={`w-3.5 h-3.5 text-[#00B8EE] transition-transform duration-500 ${
                 isSpinning ? 'rotate-360' : ''
               }`}
               aria-hidden="true"
@@ -107,17 +107,17 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#0F5132] hover:bg-[#146C43] text-white rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#16A34A] hover:bg-[#15803D] text-white rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+            <Upload className="w-3.5 h-3.5 text-white" aria-hidden="true" />
             <span>Import .xlsx</span>
           </button>
           <button
             type="button"
             onClick={onExportExcel}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white text-[#0F5132] border border-slate-300 hover:bg-slate-50 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#124D72] text-white border border-[#00B8EE]/55 hover:bg-[#175D88] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            <Download className="w-3.5 h-3.5 text-[#00B8EE]" aria-hidden="true" />
             <span className="hidden sm:inline">Export .xlsx</span>
             <span className="sm:hidden">Export</span>
           </button>
@@ -130,7 +130,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
                 ? 'Reset to Uploaded File'
                 : 'Reset to Sample Workbook'
             }
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-sky-100 hover:text-white hover:bg-[#144F74] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             <span className="hidden xl:inline">

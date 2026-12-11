@@ -75,10 +75,10 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
     const isCollapsed = !isMobile && collapsed;
 
     return (
-      <div className="flex flex-col h-full bg-[#0F5132] text-white select-none">
+      <div className="flex flex-col h-full bg-[#0B3E5E] text-white select-none">
         {/* Brand Header */}
         <div
-          className={`h-14 flex items-center border-b border-white/10 shrink-0 ${
+          className={`h-14 flex items-center border-b border-[#165378] shrink-0 ${
             isCollapsed ? 'px-2 justify-center' : 'px-4 justify-between gap-2'
           }`}
         >
@@ -86,12 +86,12 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
             <button
               type="button"
               onClick={() => handleSelect('DASHBOARD')}
-              className="text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 rounded cursor-pointer"
+              className="text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00B8EE] rounded cursor-pointer"
             >
               <div className="font-display text-sm font-bold tracking-tight text-white whitespace-nowrap">
                 FLEET REGISTER
               </div>
-              <div className="font-mono-tabular text-[11px] text-emerald-200/80 whitespace-nowrap">
+              <div className="font-mono-tabular text-[11px] font-semibold text-[#00B8EE] whitespace-nowrap">
                 PLS00015
               </div>
             </button>
@@ -102,7 +102,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               type="button"
               onClick={onCloseMobile}
               aria-label="Close navigation menu"
-              className="p-1.5 text-emerald-100 hover:text-white hover:bg-white/10 rounded-md cursor-pointer"
+              className="p-1.5 text-sky-100 hover:text-white hover:bg-[#144F74] rounded-md cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -113,7 +113,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               title={isCollapsed ? 'Open side menu' : 'Close side menu'}
               aria-label={isCollapsed ? 'Open side menu' : 'Close side menu'}
               aria-expanded={!isCollapsed}
-              className={`text-emerald-100/90 hover:text-white hover:bg-white/10 rounded-md transition-colors cursor-pointer flex items-center justify-center ${
+              className={`text-[#00B8EE] hover:text-white hover:bg-[#144F74] rounded-md transition-colors cursor-pointer flex items-center justify-center ${
                 isCollapsed ? 'w-10 h-10' : 'p-1.5'
               }`}
             >
@@ -142,20 +142,20 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                 type="button"
                 onClick={() => handleSelect(item.id)}
                 title={isCollapsed ? item.label : undefined}
-                className={`w-full flex items-center rounded-md text-sm transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 ${
+                className={`w-full flex items-center rounded-md text-sm transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00B8EE] ${
                   isCollapsed
                     ? 'justify-center px-2 py-2.5'
                     : 'justify-between px-3 py-2.5'
                 } ${
                   isActive
-                    ? 'bg-white text-[#0F5132] font-semibold'
-                    : 'text-emerald-50/85 hover:bg-white/10 hover:text-white font-medium'
+                    ? 'bg-[#082F49] text-white border-b-2 border-[#22C55E] font-semibold'
+                    : 'text-sky-100/85 hover:bg-[#144F74] hover:text-white font-medium'
                 }`}
               >
                 <span className="flex items-center gap-3 min-w-0">
                   <Icon
                     className={`w-4 h-4 shrink-0 ${
-                      isActive ? 'text-[#0F5132]' : 'text-emerald-200/90'
+                      isActive ? 'text-[#22C55E]' : 'text-[#00B8EE]'
                     }`}
                   />
                   {!isCollapsed && (
@@ -166,8 +166,8 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                 </span>
                 {!isCollapsed && countVal !== undefined && (
                   <span
-                    className={`text-xs font-mono-tabular shrink-0 ml-2 ${
-                      isActive ? 'text-[#146C43]' : 'text-emerald-200/75'
+                    className={`text-xs font-mono-tabular shrink-0 ml-2 font-semibold ${
+                      isActive ? 'text-[#22C55E]' : 'text-[#7DD3FC]'
                     }`}
                   >
                     {countVal}
@@ -180,16 +180,16 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
 
         {/* Quiet Footer Summary */}
         {!isCollapsed && (
-          <div className="px-4 py-3 border-t border-white/10 text-[11px] text-emerald-100/70 space-y-1">
+          <div className="px-4 py-3 border-t border-[#165378] text-[11px] text-sky-200/80 space-y-1">
             <div className="flex justify-between">
-              <span>Pending PMs</span>
-              <span className="font-mono-tabular text-white font-medium">
+              <span className="font-medium">Pending PMs</span>
+              <span className="font-mono-tabular text-[#FBBF24] font-semibold">
                 {counts.pendingPM}
               </span>
             </div>
             <div className="flex justify-between">
-              <span>Active Breakdowns</span>
-              <span className="font-mono-tabular text-white font-medium">
+              <span className="font-medium">Active Breakdowns</span>
+              <span className="font-mono-tabular text-[#00B8EE] font-semibold">
                 {counts.activeBD}
               </span>
             </div>
@@ -203,7 +203,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
     <>
       {/* Desktop Sticky Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 sticky top-0 h-screen z-40 border-r border-[#0B3D26] transition-[width] duration-150 no-print ${
+        className={`hidden lg:flex flex-col shrink-0 sticky top-0 h-screen z-40 border-r border-[#082F49] transition-[width] duration-150 no-print ${
           collapsed ? 'w-16' : 'w-52'
         }`}
       >

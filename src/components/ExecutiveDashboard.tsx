@@ -5,6 +5,7 @@ import {
   Edit3,
   FileDown,
   Printer,
+  SquarePlus,
   X,
 } from 'lucide-react';
 import {
@@ -125,6 +126,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
   const hireStroke = (hirePct / 100) * donutCirc;
 
   const monthHeading = `${MONTH_NAMES[filters.month]} ${filters.year}`;
+  const shortMonthHeading = `${MONTH_NAMES[filters.month].slice(0, 3)} ${filters.year}`;
 
   return (
     <div className="space-y-6">
@@ -135,33 +137,61 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
           <button
             type="button"
             onClick={() => onNavigateTab('MASTER & PM')}
-            className="text-left bg-white border border-slate-200 hover:border-slate-300 rounded-lg p-4 transition-colors cursor-pointer"
+            className="text-left bg-white border border-slate-200/90 hover:border-[#EA6C00] rounded-md overflow-hidden shadow-[0_1px_2px_rgba(11,62,94,0.06)] flex flex-col justify-between transition-all cursor-pointer group"
           >
-            <div className="text-xs font-semibold text-slate-500 uppercase tracking-wide truncate">
-              Total Units
+            <div className="px-3.5 pt-2.5 pb-4">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                <span className="font-medium truncate">Master</span>
+                <span className="font-mono-tabular truncate">PLS00015</span>
+              </div>
+              <div className="mt-2.5 text-center">
+                <div className="text-3xl font-bold text-[#334155] font-mono-tabular leading-none">
+                  {metrics.totalUnits}
+                </div>
+                <div className="mt-1 text-[11px] text-slate-400">Units</div>
+              </div>
             </div>
-            <div className="mt-2 text-3xl font-bold text-[#0F5132] font-mono-tabular">
-              {metrics.totalUnits}
-            </div>
-            <div className="mt-1.5 text-xs text-slate-500 truncate">
-              Filtered by vendor &amp; type
+            <div className="px-3.5 py-2 bg-[#EA6C00] group-hover:bg-[#D46100] text-white flex items-center justify-between gap-2 transition-colors">
+              <div className="min-w-0">
+                <div className="text-xs font-bold leading-tight truncate">
+                  Total Units
+                </div>
+                <div className="text-[11px] text-white/90 leading-tight truncate mt-0.5">
+                  Filtered by vendor &amp; type
+                </div>
+              </div>
+              <SquarePlus className="w-4 h-4 shrink-0 text-white" aria-hidden="true" />
             </div>
           </button>
 
-          {/* 2. Units with Expiry in Month */}
+          {/* 2. Units Expiring in Month */}
           <button
             type="button"
             onClick={() => handleMatrixCellClick('ALL', 'Expiring in month')}
-            className="text-left bg-white border border-slate-200 hover:border-amber-300 rounded-lg p-4 transition-colors cursor-pointer"
+            className="text-left bg-white border border-slate-200/90 hover:border-[#3F78B8] rounded-md overflow-hidden shadow-[0_1px_2px_rgba(11,62,94,0.06)] flex flex-col justify-between transition-all cursor-pointer group"
           >
-            <div className="text-xs font-semibold text-slate-500 uppercase tracking-wide truncate">
-              Units Expiring ({MONTH_NAMES[filters.month].slice(0, 3)})
+            <div className="px-3.5 pt-2.5 pb-4">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                <span className="font-medium truncate">Fleet</span>
+                <span className="font-mono-tabular truncate">{shortMonthHeading}</span>
+              </div>
+              <div className="mt-2.5 text-center">
+                <div className="text-3xl font-bold text-[#334155] font-mono-tabular leading-none">
+                  {metrics.unitsWithExpiryInMonth}
+                </div>
+                <div className="mt-1 text-[11px] text-slate-400">Units</div>
+              </div>
             </div>
-            <div className="mt-2 text-3xl font-bold text-slate-900 font-mono-tabular">
-              {metrics.unitsWithExpiryInMonth}
-            </div>
-            <div className="mt-1.5 text-xs text-slate-500 truncate">
-              &ge; 1 document due in month
+            <div className="px-3.5 py-2 bg-[#3F78B8] group-hover:bg-[#3567A0] text-white flex items-center justify-between gap-2 transition-colors">
+              <div className="min-w-0">
+                <div className="text-xs font-bold leading-tight truncate">
+                  Units Expiring ({MONTH_NAMES[filters.month].slice(0, 3)})
+                </div>
+                <div className="text-[11px] text-white/90 leading-tight truncate mt-0.5">
+                  &ge; 1 document due
+                </div>
+              </div>
+              <SquarePlus className="w-4 h-4 shrink-0 text-white" aria-hidden="true" />
             </div>
           </button>
 
@@ -169,20 +199,34 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
           <button
             type="button"
             onClick={() => handleKpiSelectBucket('Expiring in month')}
-            className={`text-left rounded-lg p-4 border transition-colors cursor-pointer ${
+            className={`text-left bg-white border rounded-md overflow-hidden shadow-[0_1px_2px_rgba(11,62,94,0.06)] flex flex-col justify-between transition-all cursor-pointer group ${
               filters.listStatus === 'Expiring in month'
-                ? 'bg-[#FFFBEB] border-amber-300'
-                : 'bg-white border-slate-200 hover:border-amber-300'
+                ? 'border-[#0099D4] ring-2 ring-[#0099D4]/30'
+                : 'border-slate-200/90 hover:border-[#0099D4]'
             }`}
           >
-            <div className="text-xs font-semibold text-[#D97706] uppercase tracking-wide truncate">
-              Docs Expiring in Month
+            <div className="px-3.5 pt-2.5 pb-4">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                <span className="font-medium truncate">Current</span>
+                <span className="font-mono-tabular truncate">{shortMonthHeading}</span>
+              </div>
+              <div className="mt-2.5 text-center">
+                <div className="text-3xl font-bold text-[#334155] font-mono-tabular leading-none">
+                  {metrics.docsExpiringInMonth}
+                </div>
+                <div className="mt-1 text-[11px] text-slate-400">Documents</div>
+              </div>
             </div>
-            <div className="mt-2 text-3xl font-bold text-[#D97706] font-mono-tabular">
-              {metrics.docsExpiringInMonth}
-            </div>
-            <div className="mt-1.5 text-xs text-amber-800/80 truncate">
-              Due in {monthHeading}
+            <div className="px-3.5 py-2 bg-[#0099D4] group-hover:bg-[#0082B5] text-white flex items-center justify-between gap-2 transition-colors">
+              <div className="min-w-0">
+                <div className="text-xs font-bold leading-tight truncate">
+                  Docs Expiring in Month
+                </div>
+                <div className="text-[11px] text-white/90 leading-tight truncate mt-0.5">
+                  Due in {monthHeading}
+                </div>
+              </div>
+              <SquarePlus className="w-4 h-4 shrink-0 text-white" aria-hidden="true" />
             </div>
           </button>
 
@@ -190,20 +234,36 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
           <button
             type="button"
             onClick={() => handleKpiSelectBucket('Expired before month')}
-            className={`text-left rounded-lg p-4 border transition-colors cursor-pointer ${
+            className={`text-left bg-white border rounded-md overflow-hidden shadow-[0_1px_2px_rgba(11,62,94,0.06)] flex flex-col justify-between transition-all cursor-pointer group ${
               filters.listStatus === 'Expired before month'
-                ? 'bg-[#FEF2F2] border-red-300'
-                : 'bg-white border-slate-200 hover:border-red-300'
+                ? 'border-[#0E947A] ring-2 ring-[#0E947A]/30'
+                : 'border-slate-200/90 hover:border-[#0E947A]'
             }`}
           >
-            <div className="text-xs font-semibold text-[#DC2626] uppercase tracking-wide truncate">
-              Expired Before Month
+            <div className="px-3.5 pt-2.5 pb-4">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                <span className="font-medium truncate">Overdue</span>
+                <span className="font-mono-tabular truncate">
+                  Before {MONTH_NAMES[filters.month].slice(0, 3)}
+                </span>
+              </div>
+              <div className="mt-2.5 text-center">
+                <div className="text-3xl font-bold text-[#334155] font-mono-tabular leading-none">
+                  {metrics.expiredBeforeMonth}
+                </div>
+                <div className="mt-1 text-[11px] text-slate-400">Documents</div>
+              </div>
             </div>
-            <div className="mt-2 text-3xl font-bold text-[#DC2626] font-mono-tabular">
-              {metrics.expiredBeforeMonth}
-            </div>
-            <div className="mt-1.5 text-xs text-red-800/80 truncate">
-              Overdue prior to month start
+            <div className="px-3.5 py-2 bg-[#0E947A] group-hover:bg-[#0B7D67] text-white flex items-center justify-between gap-2 transition-colors">
+              <div className="min-w-0">
+                <div className="text-xs font-bold leading-tight truncate">
+                  Expired Before Month
+                </div>
+                <div className="text-[11px] text-white/90 leading-tight truncate mt-0.5">
+                  Overdue prior to start
+                </div>
+              </div>
+              <SquarePlus className="w-4 h-4 shrink-0 text-white" aria-hidden="true" />
             </div>
           </button>
 
@@ -211,20 +271,34 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
           <button
             type="button"
             onClick={() => handleKpiSelectBucket('Expiring next month')}
-            className={`text-left rounded-lg p-4 border transition-colors cursor-pointer ${
+            className={`text-left bg-white border rounded-md overflow-hidden shadow-[0_1px_2px_rgba(11,62,94,0.06)] flex flex-col justify-between transition-all cursor-pointer group ${
               filters.listStatus === 'Expiring next month'
-                ? 'bg-[#EFF6FF] border-blue-300'
-                : 'bg-white border-slate-200 hover:border-blue-300'
+                ? 'border-[#E58E00] ring-2 ring-[#E58E00]/30'
+                : 'border-slate-200/90 hover:border-[#E58E00]'
             }`}
           >
-            <div className="text-xs font-semibold text-[#2563EB] uppercase tracking-wide truncate">
-              Expiring Next Month
+            <div className="px-3.5 pt-2.5 pb-4">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                <span className="font-medium truncate">Upcoming</span>
+                <span className="font-mono-tabular truncate">{nextMonthLabel}</span>
+              </div>
+              <div className="mt-2.5 text-center">
+                <div className="text-3xl font-bold text-[#334155] font-mono-tabular leading-none">
+                  {metrics.expiringNextMonth}
+                </div>
+                <div className="mt-1 text-[11px] text-slate-400">Documents</div>
+              </div>
             </div>
-            <div className="mt-2 text-3xl font-bold text-[#2563EB] font-mono-tabular">
-              {metrics.expiringNextMonth}
-            </div>
-            <div className="mt-1.5 text-xs text-blue-800/80 truncate">
-              Due in {nextMonthLabel}
+            <div className="px-3.5 py-2 bg-[#E58E00] group-hover:bg-[#CC7E00] text-white flex items-center justify-between gap-2 transition-colors">
+              <div className="min-w-0">
+                <div className="text-xs font-bold leading-tight truncate">
+                  Expiring Next Month
+                </div>
+                <div className="text-[11px] text-white/90 leading-tight truncate mt-0.5">
+                  Due in {nextMonthLabel}
+                </div>
+              </div>
+              <SquarePlus className="w-4 h-4 shrink-0 text-white" aria-hidden="true" />
             </div>
           </button>
 
@@ -232,20 +306,34 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
           <button
             type="button"
             onClick={() => handleKpiSelectBucket('Valid later')}
-            className={`text-left rounded-lg p-4 border transition-colors cursor-pointer ${
+            className={`text-left bg-white border rounded-md overflow-hidden shadow-[0_1px_2px_rgba(11,62,94,0.06)] flex flex-col justify-between transition-all cursor-pointer group ${
               filters.listStatus === 'Valid later'
-                ? 'bg-[#F0FDF4] border-emerald-300'
-                : 'bg-white border-slate-200 hover:border-emerald-300'
+                ? 'border-[#3EA33A] ring-2 ring-[#3EA33A]/30'
+                : 'border-slate-200/90 hover:border-[#3EA33A]'
             }`}
           >
-            <div className="text-xs font-semibold text-[#16A34A] uppercase tracking-wide truncate">
-              Valid Later
+            <div className="px-3.5 pt-2.5 pb-4">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                <span className="font-medium truncate">Compliant</span>
+                <span className="font-mono-tabular truncate">After {nextMonthLabel}</span>
+              </div>
+              <div className="mt-2.5 text-center">
+                <div className="text-3xl font-bold text-[#334155] font-mono-tabular leading-none">
+                  {metrics.validLater}
+                </div>
+                <div className="mt-1 text-[11px] text-slate-400">Documents</div>
+              </div>
             </div>
-            <div className="mt-2 text-3xl font-bold text-[#16A34A] font-mono-tabular">
-              {metrics.validLater}
-            </div>
-            <div className="mt-1.5 text-xs text-emerald-800/80 truncate">
-              Compliant beyond {nextMonthLabel}
+            <div className="px-3.5 py-2 bg-[#3EA33A] group-hover:bg-[#348E31] text-white flex items-center justify-between gap-2 transition-colors">
+              <div className="min-w-0">
+                <div className="text-xs font-bold leading-tight truncate">
+                  Valid Later
+                </div>
+                <div className="text-[11px] text-white/90 leading-tight truncate mt-0.5">
+                  Beyond {nextMonthLabel}
+                </div>
+              </div>
+              <SquarePlus className="w-4 h-4 shrink-0 text-white" aria-hidden="true" />
             </div>
           </button>
         </div>
@@ -254,17 +342,17 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       {/* Sections A & B: Compliance Matrix + Fleet Category Distribution */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start no-print">
         {/* Section A: Document-Wise Compliance Matrix */}
-        <section className="xl:col-span-7 bg-white border border-slate-200 rounded-lg overflow-hidden">
-          <div className="px-4 py-3 bg-[#0F5132] text-white flex items-center justify-between gap-4">
+        <section className="xl:col-span-7 bg-white border border-slate-200/90 rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(11,62,94,0.06)]">
+          <div className="px-4 py-3 bg-white border-b border-slate-200 flex items-center justify-between gap-4">
             <div>
-              <h2 className="text-sm font-semibold tracking-tight">
+              <h2 className="text-sm font-bold tracking-tight text-[#16A34A]">
                 Document-Wise Compliance Matrix ({monthHeading})
               </h2>
-              <p className="text-xs text-emerald-100/80 mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 Click any count cell to open matching units in the Down List
               </p>
             </div>
-            <span className="text-xs font-mono-tabular text-emerald-100 whitespace-nowrap">
+            <span className="text-xs font-mono-tabular text-[#0284C7] font-semibold whitespace-nowrap">
               Next: {nextMonthLabel}
             </span>
           </div>
@@ -280,7 +368,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                 <col className="w-[15%]" />
               </colgroup>
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] sm:text-xs font-semibold text-slate-600">
+                <tr className="bg-[#F4F7FA] border-b border-slate-200 text-[11px] sm:text-xs font-semibold text-slate-600">
                   <th className="py-2.5 px-3 text-left">Document</th>
                   <th className="py-2.5 px-2 text-right text-[#DC2626] leading-tight">
                     Expired Before
@@ -407,17 +495,17 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
 
         {/* Section B: Fleet Count by Category & Type + Charts */}
         <section className="xl:col-span-5 space-y-6">
-          <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-            <div className="px-4 py-3 bg-[#146C43] text-white flex items-center justify-between gap-4">
+          <div className="bg-white border border-slate-200/90 rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(11,62,94,0.06)]">
+            <div className="px-4 py-3 bg-white border-b border-slate-200 flex items-center justify-between gap-4">
               <div>
-                <h2 className="text-sm font-semibold tracking-tight">
+                <h2 className="text-sm font-bold tracking-tight text-[#16A34A]">
                   Fleet Count by Category &amp; Type
                 </h2>
-                <p className="text-xs text-emerald-100/80 mt-0.5">
+                <p className="text-xs text-slate-500 mt-0.5">
                   Click any category row to open its description-wise breakdown
                 </p>
               </div>
-              <span className="font-mono-tabular text-sm font-bold">
+              <span className="font-mono-tabular text-sm font-bold text-[#0B3E5E]">
                 {metrics.categoryTotals.total} Units
               </span>
             </div>
@@ -432,7 +520,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                   <col className="w-[13%]" />
                 </colgroup>
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-[11px] sm:text-xs font-semibold text-slate-600">
+                  <tr className="bg-[#F4F7FA] border-b border-slate-200 text-[11px] sm:text-xs font-semibold text-slate-600">
                     <th className="py-2.5 px-3 text-left">Category</th>
                     <th className="py-2.5 px-2 text-right">P&amp;E</th>
                     <th className="py-2.5 px-2 text-right leading-tight">NON P&amp;E</th>
@@ -456,8 +544,8 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                           aria-expanded={isExpanded}
                           className={`cursor-pointer transition-colors ${
                             isExpanded
-                              ? 'bg-emerald-50/80'
-                              : 'hover:bg-slate-50/80'
+                              ? 'bg-[#F0F9FF]'
+                              : 'hover:bg-[#F4F7FA]'
                           }`}
                         >
                           <td className="py-2.5 px-3 font-medium text-slate-800 text-xs">
@@ -467,7 +555,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                                 aria-hidden="true"
                               >
                                 {isExpanded ? (
-                                  <ChevronDown className="w-4 h-4 text-[#0F5132]" />
+                                  <ChevronDown className="w-4 h-4 text-[#0096D1]" />
                                 ) : (
                                   <ChevronRight className="w-4 h-4" />
                                 )}
@@ -506,14 +594,14 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                           <td className="py-2.5 px-2 text-right font-mono-tabular text-slate-700 align-middle">
                             {row.hire}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-mono-tabular font-bold text-[#0F5132] align-middle">
+                          <td className="py-2.5 px-3 text-right font-mono-tabular font-bold text-[#0B3E5E] align-middle">
                             {row.total}
                           </td>
                         </tr>
 
                         {isExpanded && expandedBreakdown && (
                           <tr>
-                            <td colSpan={5} className="p-0 bg-slate-50/90 border-y border-emerald-200">
+                            <td colSpan={5} className="p-0 bg-[#F4F7FA] border-y border-[#0096D1]/35">
                               <div className="px-3 py-2.5">
                                 <div className="flex items-center justify-between gap-3 pb-2 mb-2 border-b border-slate-200">
                                   <div>
@@ -614,7 +702,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                                           <td className="py-1.5 px-2 text-right font-mono-tabular">
                                             {expandedBreakdown.totals.hire}
                                           </td>
-                                          <td className="py-1.5 px-3 text-right font-mono-tabular text-[#0F5132]">
+                                          <td className="py-1.5 px-3 text-right font-mono-tabular text-[#16A34A]">
                                             {expandedBreakdown.totals.total}
                                           </td>
                                         </tr>
@@ -631,7 +719,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                   })}
                 </tbody>
                 <tfoot>
-                  <tr className="bg-slate-100 border-t-2 border-slate-300 font-bold text-slate-900">
+                  <tr className="bg-[#F4F7FA] border-t-2 border-slate-300 font-bold text-slate-900">
                     <td className="py-2.5 px-3 text-xs sm:text-sm">TOTAL OF FLEETS</td>
                     <td className="py-2.5 px-2 text-right font-mono-tabular">
                       {metrics.categoryTotals.pe}
@@ -642,7 +730,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                     <td className="py-2.5 px-2 text-right font-mono-tabular">
                       {metrics.categoryTotals.hire}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono-tabular text-[#0F5132]">
+                    <td className="py-2.5 px-3 text-right font-mono-tabular text-[#0B3E5E]">
                       {metrics.categoryTotals.total}
                     </td>
                   </tr>
@@ -681,21 +769,21 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                         {wPe > 0 && (
                           <div
                             style={{ width: `${wPe}%` }}
-                            className="bg-[#0F5132] h-full"
+                            className="bg-[#0099D4] h-full"
                             title={`P&E: ${row.pe}`}
                           />
                         )}
                         {wNon > 0 && (
                           <div
                             style={{ width: `${wNon}%` }}
-                            className="bg-[#D97706] h-full"
+                            className="bg-[#16A34A] h-full"
                             title={`NON P&E: ${row.nonPe}`}
                           />
                         )}
                         {wHire > 0 && (
                           <div
                             style={{ width: `${wHire}%` }}
-                            className="bg-[#2563EB] h-full"
+                            className="bg-[#0B3E5E] h-full"
                             title={`HIRE: ${row.hire}`}
                           />
                         )}
@@ -727,7 +815,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                       cy="55"
                       r={donutRadius}
                       fill="none"
-                      stroke="#0F5132"
+                      stroke="#0099D4"
                       strokeWidth="14"
                       strokeDasharray={`${peStroke} ${donutCirc}`}
                       strokeDashoffset={0}
@@ -740,7 +828,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                       cy="55"
                       r={donutRadius}
                       fill="none"
-                      stroke="#D97706"
+                      stroke="#16A34A"
                       strokeWidth="14"
                       strokeDasharray={`${nonPeStroke} ${donutCirc}`}
                       strokeDashoffset={-peStroke}
@@ -753,7 +841,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                       cy="55"
                       r={donutRadius}
                       fill="none"
-                      stroke="#2563EB"
+                      stroke="#0B3E5E"
                       strokeWidth="14"
                       strokeDasharray={`${hireStroke} ${donutCirc}`}
                       strokeDashoffset={-(peStroke + nonPeStroke)}
@@ -764,7 +852,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                     x="55"
                     y="53"
                     textAnchor="middle"
-                    className="fill-slate-900 font-bold text-sm"
+                    className="fill-[#0B3E5E] font-bold text-sm"
                     style={{ fontFamily: 'var(--font-mono)' }}
                   >
                     {metrics.categoryTotals.total}
@@ -780,15 +868,15 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                 </svg>
                 <div className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-slate-600">
                   <span className="inline-flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-xs bg-[#0F5132]" />
+                    <span className="w-2 h-2 rounded-xs bg-[#0099D4]" />
                     P&amp;E ({Math.round(pePct)}%)
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-xs bg-[#D97706]" />
+                    <span className="w-2 h-2 rounded-xs bg-[#16A34A]" />
                     NON P&amp;E ({Math.round(nonPePct)}%)
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-xs bg-[#2563EB]" />
+                    <span className="w-2 h-2 rounded-xs bg-[#0B3E5E]" />
                     HIRE ({Math.round(hirePct)}%)
                   </span>
                 </div>
@@ -799,12 +887,12 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       </div>
 
       {/* Vehicle List Matching Active Filters (Mirroring Dashboard Bottom Grid) */}
-      <section className="bg-white border border-slate-200 rounded-lg overflow-hidden print:border-none print:rounded-none">
+      <section className="bg-white border border-slate-200/90 rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(11,62,94,0.06)] print:border-none print:rounded-none print:shadow-none">
         {/* Print-only corporate report header */}
-        <div className="hidden print:block pb-3 mb-3 border-b-2 border-[#0F5132]">
+        <div className="hidden print:block pb-3 mb-3 border-b-2 border-[#0B3E5E]">
           <div className="flex items-baseline justify-between gap-4">
-            <h1 className="text-base font-bold text-[#0F5132]">
-              SOHAR FLEETS (PLS00015) — Matching Document Expiry Records
+            <h1 className="text-base font-bold text-[#0B3E5E]">
+              FLEET REGISTER — Matching Document Expiry Records
             </h1>
             <span className="text-xs font-mono-tabular text-slate-600">
               {metrics.matchingItems.length} records · {metrics.downListUnits.length} units
@@ -820,9 +908,9 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
           </p>
         </div>
 
-        <div className="px-4 py-3 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3 no-print">
+        <div className="px-4 py-3 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3 no-print">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900">
+            <h2 className="text-sm font-bold text-[#16A34A]">
               Matching Document Expiry Records ({monthHeading} · {filters.listStatus})
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -836,7 +924,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
               type="button"
               onClick={() => window.print()}
               disabled={metrics.matchingItems.length === 0}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white border border-slate-300 text-slate-800 rounded-md hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white border border-[#0099D4] text-[#0284C7] rounded-md hover:bg-[#F0F9FF] transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Printer className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Print</span>
@@ -851,9 +939,9 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                 )
               }
               disabled={metrics.matchingItems.length === 0}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#0F5132] text-white rounded-md hover:bg-[#146C43] transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#0B3E5E] hover:bg-[#082F49] border-b-2 border-[#22C55E] text-white rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <FileDown className="w-3.5 h-3.5" aria-hidden="true" />
+              <FileDown className="w-3.5 h-3.5 text-[#00B8EE]" aria-hidden="true" />
               <span>Print PDF</span>
             </button>
           </div>
@@ -873,7 +961,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
               <col className="w-[10%]" />
               <col className="w-[6%] print:hidden" />
             </colgroup>
-            <thead className="sticky top-0 bg-white border-b border-slate-200 z-10 print:static">
+            <thead className="sticky top-0 bg-[#F4F7FA] border-b border-slate-200 z-10 print:static">
               <tr className="text-[11px] font-semibold text-slate-600">
                 <th className="py-2.5 px-2 text-left">Sl.</th>
                 <th className="py-2.5 px-2 text-left">Document</th>
@@ -958,7 +1046,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                         <button
                           type="button"
                           onClick={() => onJumpToEditUnit(item.unit.docRecord.id)}
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#146C43] hover:text-[#0F5132] cursor-pointer"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0284C7] hover:text-[#16A34A] cursor-pointer"
                         >
                           <Edit3 className="w-3 h-3" aria-hidden="true" />
                           <span>Edit</span>

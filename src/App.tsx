@@ -311,7 +311,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#F8FAFC] text-slate-900">
+    <div className="min-h-screen flex bg-[#EBF0F4] text-slate-900">
       <SidebarNav
         activeTab={activeTab}
         onTabChange={setActiveTab}
@@ -350,8 +350,8 @@ export default function App() {
           <div
             className={`flex items-start gap-2.5 px-4 py-3 rounded-lg border shadow-md text-xs font-medium ${
               toast.type === 'success'
-                ? 'bg-[#F0FDF4] border-emerald-300 text-[#0F5132]'
-                : 'bg-[#FEF2F2] border-red-300 text-[#DC2626]'
+                ? 'bg-[#F0FDF4] border-[#16A34A] text-[#0B3E5E]'
+                : 'bg-[#FEF2F2] border-red-300 text-red-900'
             }`}
           >
             {toast.type === 'success' ? (

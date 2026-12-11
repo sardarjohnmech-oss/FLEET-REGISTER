@@ -86,25 +86,28 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
 
   return (
     <div className="space-y-4">
-      {/* Action & Toggle Bar */}
-      <div className="bg-white border border-slate-200 rounded-lg p-4 flex flex-wrap items-center justify-between gap-4 no-print">
+      {/* Action & Toggle Bar (Title & filter summary remain visible in print) */}
+      <div className="bg-white border border-slate-200/90 rounded-lg p-4 shadow-[0_1px_2px_rgba(11,62,94,0.06)] flex flex-wrap items-center justify-between gap-4 print:border-0 print:border-b-2 print:border-[#0B3E5E] print:rounded-none print:px-0 print:py-2 print:shadow-none">
         <div>
-          <h1 className="text-base font-bold text-slate-900">
+          <h1 className="text-base font-bold text-[#16A34A] print:text-[#0B3E5E]">
             Down List / Compliance Action List ({monthHeading})
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-500 mt-0.5 print:text-slate-700">
             {metrics.downListUnits.length} units matching{' '}
-            <span className="font-semibold text-slate-700">
+            <span className="font-semibold text-slate-700 print:text-slate-900">
               {filters.listStatus}
             </span>{' '}
             · Document filter:{' '}
-            <span className="font-semibold text-slate-700">
+            <span className="font-semibold text-slate-700 print:text-slate-900">
               {filters.documentType}
             </span>
+            {filters.vendor !== 'ALL' ? ` · Vendor: ${filters.vendor}` : ''}
+            {filters.equipmentType !== 'ALL' ? ` · Type: ${filters.equipmentType}` : ''}
+            {filters.searchQuery.trim() ? ` · Search: "${filters.searchQuery.trim()}"` : ''}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 no-print">
           {/* Date Display Segmented Control */}
           <div
             className="inline-flex items-center p-1 bg-slate-100 rounded-md border border-slate-200"
@@ -116,7 +119,7 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
               onClick={() => setDisplayMode('MATCHING STATUS ONLY')}
               className={`px-3 py-1.5 text-xs font-semibold rounded transition-colors whitespace-nowrap cursor-pointer ${
                 displayMode === 'MATCHING STATUS ONLY'
-                  ? 'bg-[#0F5132] text-white'
+                  ? 'bg-[#0B3E5E] text-white border-b-2 border-[#22C55E]'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -127,7 +130,7 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
               onClick={() => setDisplayMode('ALL DOCUMENTS')}
               className={`px-3 py-1.5 text-xs font-semibold rounded transition-colors whitespace-nowrap cursor-pointer ${
                 displayMode === 'ALL DOCUMENTS'
-                  ? 'bg-[#0F5132] text-white'
+                  ? 'bg-[#0B3E5E] text-white border-b-2 border-[#22C55E]'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -138,7 +141,7 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
           <button
             type="button"
             onClick={handleCopyAlertSummary}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white border border-[#0099D4] text-[#0284C7] hover:bg-[#F0F9FF] rounded-md transition-colors whitespace-nowrap cursor-pointer"
           >
             {copied ? (
               <>
@@ -158,16 +161,16 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
             onClick={() =>
               exportDownListWorkbook(metrics.downListUnits, filters, displayMode)
             }
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#146C43] hover:bg-[#0F5132] text-white rounded-md transition-colors whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#0B3E5E] hover:bg-[#082F49] border-b-2 border-[#22C55E] text-white rounded-md transition-colors whitespace-nowrap cursor-pointer"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
+            <FileSpreadsheet className="w-3.5 h-3.5 text-[#00B8EE]" aria-hidden="true" />
             <span>Export Down List (.xlsx)</span>
           </button>
 
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white border border-[#0099D4] text-[#0284C7] hover:bg-[#F0F9FF] rounded-md transition-colors whitespace-nowrap cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Print / PDF</span>
@@ -197,8 +200,8 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
       </div>
 
       {/* Down List Matrix Table - Full Screen Single View */}
-      <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-        <div className="overflow-x-auto lg:overflow-x-visible fleet-scroll max-h-[calc(100vh-225px)] overflow-y-auto">
+      <div className="bg-white border border-slate-200 rounded-lg overflow-hidden print:rounded-none print:border-slate-300">
+        <div className="overflow-x-auto lg:overflow-x-visible fleet-scroll max-h-[calc(100vh-225px)] overflow-y-auto print:max-h-none print:overflow-visible">
           <table className="w-full lg:table-fixed text-[10px] xl:text-[11px] border-collapse">
             <colgroup>
               <col className="w-[2.4%]" />
@@ -211,7 +214,7 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
                 <col key={dt} className="w-[4.9%]" />
               ))}
             </colgroup>
-            <thead className="sticky top-0 z-20 bg-[#0F5132] text-white">
+            <thead className="sticky top-0 z-20 bg-[#0B3E5E] text-white border-b-2 border-[#22C55E] print:static">
               <tr>
                 <th className="py-2 px-1 text-center font-semibold">SL#</th>
                 <th className="py-2 px-1.5 text-left font-semibold">UNIT NO</th>
@@ -224,7 +227,7 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
                 {DOCUMENT_TYPES.map((dt) => (
                   <th
                     key={dt}
-                    className="py-2 px-0.5 text-center font-semibold leading-tight break-words text-[9px] xl:text-[10px] border-l border-emerald-800/40"
+                    className="py-2 px-0.5 text-center font-semibold leading-tight break-words text-[9px] xl:text-[10px] border-l border-[#165378]"
                     title={dt}
                   >
                     {dt === 'SPEEDLIMIT'
