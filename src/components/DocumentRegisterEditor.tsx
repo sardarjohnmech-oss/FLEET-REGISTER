@@ -1,10 +1,21 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Plus, X } from 'lucide-react';
 import {
+  ArrowDownAZ,
+  ArrowUpZA,
+  Check,
+  ChevronDown,
+  Filter,
+  Plus,
+  RotateCw,
+  Search,
+  Upload,
+  X,
+} from 'lucide-react';
+import {
+  DOCUMENT_TYPES,
   DocumentRecord,
   DocumentType,
-  EXTRA_REGISTER_DOC_TYPES,
-  ExtraRegisterDocType,
+  EnrichedDocumentUnit,
   ExpiryBucket,
   FleetWorkbookData,
   GlobalFilters,
@@ -42,9 +53,11 @@ interface DocumentRegisterEditorProps {
     patch: Partial<DocumentRecord>
   ) => void;
   onAddDocumentUnit: (newUnit: Omit<DocumentRecord, 'id' | 'slNo'>) => void;
+  onImportDocuments: (files: File[]) => void;
 }
 
 type EditableTextField =
+  | 'branch'
   | 'make'
   | 'hireSub'
   | 'company'
@@ -73,13 +86,6 @@ type ColumnDef =
       align: 'center';
     }
   | {
-      key: ExtraRegisterDocType;
-      label: string;
-      kind: 'extraDoc';
-      minW: string;
-      align: 'center';
-    }
-  | {
       key: 'mobDate';
       label: string;
       kind: 'mobDate';
@@ -88,9 +94,10 @@ type ColumnDef =
     };
 
 const REGISTER_COLUMNS: ColumnDef[] = [
-  { key: 'slNo', label: 'SL NO', kind: 'slNo', minW: 'min-w-[54px]', align: 'center' },
-  { key: 'make', label: 'MAKE', kind: 'text', minW: 'min-w-[105px]', align: 'left' },
-  { key: 'hireSub', label: 'Hire/Sub', kind: 'text', minW: 'min-w-[85px]', align: 'center' },
+  { key: 'slNo', label: 'SL NO', kind: 'slNo', minW: 'min-w-[68px]', align: 'center' },
+  { key: 'branch', label: 'BRANCH', kind: 'text', minW: 'min-w-[96px]', align: 'center', mono: true },
+  { key: 'make', label: 'MAKE', kind: 'text', minW: 'min-w-[110px]', align: 'left' },
+  { key: 'hireSub', label: 'Hire/Sub', kind: 'text', minW: 'min-w-[92px]', align: 'center' },
   { key: 'company', label: 'VENDER', kind: 'text', minW: 'min-w-[155px]', align: 'left' },
   { key: 'category', label: 'CATEGORY', kind: 'text', minW: 'min-w-[175px]', align: 'left' },
   {
@@ -100,82 +107,76 @@ const REGISTER_COLUMNS: ColumnDef[] = [
     minW: 'min-w-[235px]',
     align: 'left',
   },
-  { key: 'regNo', label: 'REG NO', kind: 'text', minW: 'min-w-[100px]', align: 'left', mono: true },
-  { key: 'model', label: 'MODEL', kind: 'text', minW: 'min-w-[105px]', align: 'left', mono: true },
-  { key: 'ROP', label: 'ROP', kind: 'doc', minW: 'min-w-[92px]', align: 'center' },
-  { key: 'RAS', label: 'RAS', kind: 'doc', minW: 'min-w-[92px]', align: 'center' },
-  { key: 'VOC', label: 'VOC', kind: 'doc', minW: 'min-w-[92px]', align: 'center' },
-  { key: 'DFMS', label: 'DFMS', kind: 'doc', minW: 'min-w-[92px]', align: 'center' },
-  { key: 'TPI', label: 'TP', kind: 'doc', minW: 'min-w-[92px]', align: 'center' },
-  { key: 'LOAD TEST', label: 'Load Test', kind: 'doc', minW: 'min-w-[96px]', align: 'center' },
-  { key: 'WIRE ROPE', label: 'WIRE ROPE', kind: 'extraDoc', minW: 'min-w-[98px]', align: 'center' },
+  { key: 'regNo', label: 'REG NO', kind: 'text', minW: 'min-w-[105px]', align: 'left', mono: true },
+  { key: 'model', label: 'MODEL', kind: 'text', minW: 'min-w-[110px]', align: 'left', mono: true },
+  { key: 'ROP', label: 'ROP', kind: 'doc', minW: 'min-w-[96px]', align: 'center' },
+  { key: 'RAS', label: 'RAS', kind: 'doc', minW: 'min-w-[96px]', align: 'center' },
+  { key: 'VOC', label: 'VOC', kind: 'doc', minW: 'min-w-[96px]', align: 'center' },
+  { key: 'DFMS', label: 'DFMS', kind: 'doc', minW: 'min-w-[96px]', align: 'center' },
+  { key: 'TP', label: 'TP', kind: 'doc', minW: 'min-w-[96px]', align: 'center' },
+  { key: 'Load Test', label: 'Load Test', kind: 'doc', minW: 'min-w-[104px]', align: 'center' },
+  { key: 'WIRE ROPE', label: 'WIRE ROPE', kind: 'doc', minW: 'min-w-[106px]', align: 'center' },
   {
     key: 'HAND RAIL MPI',
     label: 'HAND RAIL MPI',
-    kind: 'extraDoc',
-    minW: 'min-w-[118px]',
+    kind: 'doc',
+    minW: 'min-w-[128px]',
     align: 'center',
   },
-  { key: 'MPI', label: 'MPI', kind: 'doc', minW: 'min-w-[92px]', align: 'center' },
-  { key: 'IVMS', label: 'IVMS', kind: 'doc', minW: 'min-w-[92px]', align: 'center' },
+  { key: 'MPI', label: 'MPI', kind: 'doc', minW: 'min-w-[96px]', align: 'center' },
+  { key: 'IVMS', label: 'IVMS', kind: 'doc', minW: 'min-w-[96px]', align: 'center' },
   {
     key: 'Technical Specifcation',
     label: 'Technical Specifcation',
-    kind: 'extraDoc',
-    minW: 'min-w-[155px]',
+    kind: 'doc',
+    minW: 'min-w-[168px]',
     align: 'center',
   },
-  { key: 'CIVIL DEFENCE', label: 'Civil Defance', kind: 'doc', minW: 'min-w-[112px]', align: 'center' },
+  { key: 'Civil Defance', label: 'Civil Defance', kind: 'doc', minW: 'min-w-[120px]', align: 'center' },
   {
     key: 'Relife Value',
     label: 'Relife Value',
-    kind: 'extraDoc',
-    minW: 'min-w-[106px]',
+    kind: 'doc',
+    minW: 'min-w-[112px]',
     align: 'center',
   },
   {
     key: 'ivmsInstalledBy',
     label: 'IVMS INSTALLED BY',
     kind: 'text',
-    minW: 'min-w-[140px]',
+    minW: 'min-w-[148px]',
     align: 'center',
   },
   {
     key: 'dfmsInstalledBy2',
     label: 'DFMS INSTALLED BY2',
     kind: 'text',
-    minW: 'min-w-[148px]',
+    minW: 'min-w-[158px]',
     align: 'center',
   },
   {
-    key: 'SPEEDLIMIT',
+    key: 'SPEED LIMITER',
     label: 'SPEED LIMITER',
     kind: 'doc',
-    minW: 'min-w-[116px]',
+    minW: 'min-w-[124px]',
     align: 'center',
   },
   {
     key: 'Center of Gravity',
     label: 'Center of Gravity',
-    kind: 'extraDoc',
-    minW: 'min-w-[130px]',
+    kind: 'doc',
+    minW: 'min-w-[140px]',
     align: 'center',
   },
-  { key: 'mobDate', label: 'MOB DATE', kind: 'mobDate', minW: 'min-w-[98px]', align: 'center' },
+  { key: 'mobDate', label: 'MOB DATE', kind: 'mobDate', minW: 'min-w-[104px]', align: 'center' },
 ];
 
-const MODAL_EXPIRY_FIELDS: Array<{
-  label: string;
-  kind: 'doc' | 'extraDoc';
-  key: DocumentType | ExtraRegisterDocType;
-}> = REGISTER_COLUMNS.filter(
-  (c): c is Extract<ColumnDef, { kind: 'doc' | 'extraDoc' }> =>
-    c.kind === 'doc' || c.kind === 'extraDoc'
-).map((c) => ({
-  label: c.label,
-  kind: c.kind,
-  key: c.key,
-}));
+type DocQuickStatus = 'ALL' | 'EXPIRED' | 'THIS_MONTH' | 'VALID' | 'NON_DATE';
+
+interface ColumnFilterState {
+  selectedValues?: string[];
+  docStatus?: DocQuickStatus;
+}
 
 function classifyByCurrentDate(
   rawDate: string | undefined | null,
@@ -191,6 +192,62 @@ function classifyByCurrentDate(
   return 'Valid later';
 }
 
+function resolveTextFieldValue(
+  u: EnrichedDocumentUnit,
+  field: EditableTextField
+): string {
+  const rec = u.docRecord;
+  switch (field) {
+    case 'branch':
+      return u.resolvedBranch;
+    case 'make':
+      return rec.make || inferMake(rec.description);
+    case 'hireSub':
+      return rec.hireSub || u.resolvedEquipmentType;
+    case 'company':
+      return u.resolvedVendor;
+    case 'category':
+      return rec.category || u.resolvedCategory;
+    case 'description':
+      return rec.description;
+    case 'regNo':
+      return rec.regNo;
+    case 'model':
+      return rec.model || inferModel(rec.description, rec.unitNumber);
+    case 'ivmsInstalledBy':
+      return rec.ivmsInstalledBy || '*';
+    case 'dfmsInstalledBy2':
+      return rec.dfmsInstalledBy2 || '*';
+  }
+}
+
+function getColumnFilterDisplayValue(
+  u: EnrichedDocumentUnit,
+  col: ColumnDef
+): string {
+  const rec = u.docRecord;
+  if (col.kind === 'slNo') return String(rec.slNo);
+  if (col.kind === 'text') return resolveTextFieldValue(u, col.key);
+  if (col.kind === 'mobDate') {
+    const raw = rec.mobDate || '*';
+    return parseFleetDate(raw) ? formatCompactDate(raw) : raw || '*';
+  }
+  const raw = rec.docs[col.key] || '*';
+  return parseFleetDate(raw) ? formatCompactDate(raw) : raw || '*';
+}
+
+function getColumnSortValue(
+  u: EnrichedDocumentUnit,
+  col: ColumnDef
+): string | number {
+  const rec = u.docRecord;
+  if (col.kind === 'slNo') return rec.slNo;
+  if (col.kind === 'text') return resolveTextFieldValue(u, col.key).toLowerCase();
+  const raw = col.kind === 'mobDate' ? rec.mobDate || '*' : rec.docs[col.key] || '*';
+  const iso = parseFleetDate(raw);
+  return iso ? `0_${iso}` : `1_${raw}`;
+}
+
 export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
   data,
   filters,
@@ -200,19 +257,31 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
   onUpdateDocumentDate,
   onUpdateDocumentRecord,
   onAddDocumentUnit,
+  onImportDocuments,
 }) => {
   const [editingCell, setEditingCell] = useState<{
     docId: string;
     colKey: string;
     mode: 'date' | 'mobDate' | 'text';
     docType?: DocumentType;
-    extraDocType?: ExtraRegisterDocType;
     textField?: EditableTextField;
   } | null>(null);
   const [editValue, setEditValue] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
 
+  // Excel-style column header filtering & sorting state
+  const [columnFilters, setColumnFilters] = useState<
+    Record<string, ColumnFilterState>
+  >({});
+  const [sortState, setSortState] = useState<{
+    colKey: string;
+    dir: 'asc' | 'desc';
+  } | null>(null);
+  const [openHeaderCol, setOpenHeaderCol] = useState<string | null>(null);
+  const [headerValueSearch, setHeaderValueSearch] = useState('');
+
   // Add form state
+  const [newBranch, setNewBranch] = useState('PLS00015');
   const [newMake, setNewMake] = useState('');
   const [newHireSub, setNewHireSub] = useState('P&E');
   const [newCompany, setNewCompany] = useState('STS');
@@ -226,11 +295,10 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
   const [newDocs, setNewDocs] = useState<Record<DocumentType, string>>(
     createEmptyDocsMap()
   );
-  const [newExtraDocs, setNewExtraDocs] = useState<
-    Partial<Record<ExtraRegisterDocType, string>>
-  >({});
 
   const rowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
+  const headerPopoverRef = useRef<HTMLDivElement | null>(null);
+  const docImportInputRef = useRef<HTMLInputElement>(null);
 
   const { todayISO, monthEnd, nextMonthEnd } = useMemo(() => {
     const now = new Date();
@@ -244,10 +312,57 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
 
   const enriched = useMemo(() => resolveEnrichedUnits(data), [data]);
 
+  // Close open header dropdown on outside click or Escape
+  useEffect(() => {
+    if (!openHeaderCol) return;
+    const handleMouseDown = (e: MouseEvent) => {
+      if (
+        headerPopoverRef.current &&
+        !headerPopoverRef.current.contains(e.target as Node)
+      ) {
+        setOpenHeaderCol(null);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenHeaderCol(null);
+    };
+    document.addEventListener('mousedown', handleMouseDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openHeaderCol]);
+
+  // Distinct values for currently opened column filter dropdown
+  const openColumnOptions = useMemo(() => {
+    if (!openHeaderCol) return [];
+    const col = REGISTER_COLUMNS.find((c) => c.key === openHeaderCol);
+    if (!col) return [];
+    const set = new Set<string>();
+    for (const u of enriched) {
+      set.add(getColumnFilterDisplayValue(u, col));
+    }
+    return Array.from(set).sort((a, b) => {
+      if (col.kind === 'slNo') return Number(a) - Number(b);
+      if (a === '*' && b !== '*') return 1;
+      if (b === '*' && a !== '*') return -1;
+      return a.localeCompare(b);
+    });
+  }, [openHeaderCol, enriched]);
+
+  const activeHeaderFilterCount = useMemo(() => {
+    return Object.values(columnFilters).filter(
+      (cf) =>
+        cf.selectedValues !== undefined ||
+        (cf.docStatus !== undefined && cf.docStatus !== 'ALL')
+    ).length;
+  }, [columnFilters]);
+
   const filteredRows = useMemo(() => {
     const q = filters.searchQuery.trim().toLowerCase();
 
-    return enriched.filter((u) => {
+    const list = enriched.filter((u) => {
       const rec = u.docRecord;
       const resolvedMake = rec.make || inferMake(rec.description);
       const resolvedModel = rec.model || inferModel(rec.description, rec.unitNumber);
@@ -255,27 +370,87 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
       const resolvedCat = rec.category || u.resolvedCategory;
 
       if (q) {
-        const hay = `${rec.unitNumber} ${rec.regNo} ${rec.description} ${u.resolvedVendor} ${resolvedMake} ${resolvedModel} ${resolvedCat} ${resolvedHire}`.toLowerCase();
+        const hay = `${u.resolvedBranch} ${rec.unitNumber} ${rec.regNo} ${rec.description} ${u.resolvedVendor} ${resolvedMake} ${resolvedModel} ${resolvedCat} ${resolvedHire}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
 
       if (alertFilter === 'EXPIRED_NOW') {
-        return getAllRegisterExpiryValues(rec).some((raw) => {
+        const hasExpired = getAllRegisterExpiryValues(rec).some((raw) => {
           const iso = parseFleetDate(raw);
           return iso !== null && iso < todayISO;
         });
+        if (!hasExpired) return false;
       }
 
       if (alertFilter === 'EXPIRING_THIS_MONTH') {
-        return getAllRegisterExpiryValues(rec).some((raw) => {
+        const hasThisMonth = getAllRegisterExpiryValues(rec).some((raw) => {
           const iso = parseFleetDate(raw);
           return iso !== null && iso >= todayISO && iso <= monthEnd;
         });
+        if (!hasThisMonth) return false;
+      }
+
+      // Per-column header filters
+      for (const col of REGISTER_COLUMNS) {
+        const cf = columnFilters[col.key];
+        if (!cf) continue;
+
+        if (cf.docStatus && cf.docStatus !== 'ALL' && col.kind === 'doc') {
+          const raw = rec.docs[col.key] || '*';
+          const iso = parseFleetDate(raw);
+          if (cf.docStatus === 'EXPIRED' && !(iso && iso < todayISO)) {
+            return false;
+          }
+          if (
+            cf.docStatus === 'THIS_MONTH' &&
+            !(iso && iso >= todayISO && iso <= monthEnd)
+          ) {
+            return false;
+          }
+          if (cf.docStatus === 'VALID' && !(iso && iso > monthEnd)) {
+            return false;
+          }
+          if (cf.docStatus === 'NON_DATE' && iso !== null) {
+            return false;
+          }
+        }
+
+        if (cf.selectedValues !== undefined) {
+          const disp = getColumnFilterDisplayValue(u, col);
+          if (!cf.selectedValues.includes(disp)) {
+            return false;
+          }
+        }
       }
 
       return true;
     });
-  }, [enriched, filters.searchQuery, alertFilter, todayISO, monthEnd]);
+
+    if (sortState) {
+      const col = REGISTER_COLUMNS.find((c) => c.key === sortState.colKey);
+      if (col) {
+        const dirMult = sortState.dir === 'asc' ? 1 : -1;
+        return [...list].sort((a, b) => {
+          const va = getColumnSortValue(a, col);
+          const vb = getColumnSortValue(b, col);
+          if (typeof va === 'number' && typeof vb === 'number') {
+            return (va - vb) * dirMult;
+          }
+          return String(va).localeCompare(String(vb)) * dirMult;
+        });
+      }
+    }
+
+    return list;
+  }, [
+    enriched,
+    filters.searchQuery,
+    alertFilter,
+    todayISO,
+    monthEnd,
+    columnFilters,
+    sortState,
+  ]);
 
   useEffect(() => {
     if (highlightedUnitId && rowRefs.current[highlightedUnitId]) {
@@ -291,11 +466,10 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
     colKey: string,
     currentVal: string,
     mode: 'date' | 'mobDate',
-    docType?: DocumentType,
-    extraDocType?: ExtraRegisterDocType
+    docType?: DocumentType
   ) => {
     const iso = parseFleetDate(currentVal);
-    setEditingCell({ docId, colKey, mode, docType, extraDocType });
+    setEditingCell({ docId, colKey, mode, docType });
     setEditValue(iso || '');
     if (highlightedUnitId) onClearHighlight();
   };
@@ -320,17 +494,8 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
     const rawSaved =
       overrideVal !== undefined ? overrideVal : editValue.trim() || '*';
 
-    if (editingCell.mode === 'date') {
-      if (editingCell.docType) {
-        onUpdateDocumentDate(editingCell.docId, editingCell.docType, rawSaved);
-      } else if (editingCell.extraDocType) {
-        onUpdateDocumentRecord(editingCell.docId, {
-          extraDocs: {
-            ...(rec.extraDocs || {}),
-            [editingCell.extraDocType]: rawSaved,
-          },
-        });
-      }
+    if (editingCell.mode === 'date' && editingCell.docType) {
+      onUpdateDocumentDate(editingCell.docId, editingCell.docType, rawSaved);
     } else if (editingCell.mode === 'mobDate') {
       onUpdateDocumentRecord(editingCell.docId, {
         mobDate: rawSaved === '*' ? '' : rawSaved,
@@ -338,7 +503,11 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
     } else if (editingCell.mode === 'text' && editingCell.textField) {
       const val = overrideVal !== undefined ? overrideVal : editValue.trim();
       const field = editingCell.textField;
-      if (field === 'regNo') {
+      if (field === 'branch') {
+        onUpdateDocumentRecord(editingCell.docId, {
+          branch: val.toUpperCase() || 'PLS00015',
+        });
+      } else if (field === 'regNo') {
         onUpdateDocumentRecord(editingCell.docId, {
           regNo: val.toUpperCase() || 'NIL',
         });
@@ -368,7 +537,60 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
     setEditingCell(null);
   };
 
+  const toggleHeaderValue = (colKey: string, val: string, allOptions: string[]) => {
+    setColumnFilters((prev) => {
+      const current = prev[colKey]?.selectedValues ?? allOptions;
+      const exists = current.includes(val);
+      const next = exists
+        ? current.filter((v) => v !== val)
+        : [...current, val];
+      const nextState: ColumnFilterState = {
+        ...(prev[colKey] || {}),
+        selectedValues: next.length === allOptions.length ? undefined : next,
+      };
+      if (
+        nextState.selectedValues === undefined &&
+        (!nextState.docStatus || nextState.docStatus === 'ALL')
+      ) {
+        const clone = { ...prev };
+        delete clone[colKey];
+        return clone;
+      }
+      return { ...prev, [colKey]: nextState };
+    });
+  };
+
+  const setColumnDocStatus = (colKey: string, status: DocQuickStatus) => {
+    setColumnFilters((prev) => {
+      const nextState: ColumnFilterState = {
+        ...(prev[colKey] || {}),
+        docStatus: status === 'ALL' ? undefined : status,
+      };
+      if (
+        nextState.selectedValues === undefined &&
+        (!nextState.docStatus || nextState.docStatus === 'ALL')
+      ) {
+        const clone = { ...prev };
+        delete clone[colKey];
+        return clone;
+      }
+      return { ...prev, [colKey]: nextState };
+    });
+  };
+
+  const clearColumnFilter = (colKey: string) => {
+    setColumnFilters((prev) => {
+      const clone = { ...prev };
+      delete clone[colKey];
+      return clone;
+    });
+    if (sortState?.colKey === colKey) {
+      setSortState(null);
+    }
+  };
+
   const resetModalForm = () => {
+    setNewBranch('PLS00015');
     setNewMake('');
     setNewHireSub('P&E');
     setNewCompany('STS');
@@ -380,20 +602,14 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
     setNewDfmsBy2('');
     setNewMobDate('');
     setNewDocs(createEmptyDocsMap());
-    setNewExtraDocs({});
   };
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newModel.trim() && !newRegNo.trim() && !newDesc.trim()) return;
-    const cleanExtra: Partial<Record<ExtraRegisterDocType, string>> = {};
-    for (const edt of EXTRA_REGISTER_DOC_TYPES) {
-      if (newExtraDocs[edt] && newExtraDocs[edt] !== '*') {
-        cleanExtra[edt] = newExtraDocs[edt];
-      }
-    }
 
     onAddDocumentUnit({
+      branch: newBranch.trim().toUpperCase() || 'PLS00015',
       company: newCompany.trim() || 'STS',
       unitNumber: newModel.trim().toUpperCase() || 'NIL',
       regNo: newRegNo.trim().toUpperCase() || 'NIL',
@@ -405,7 +621,6 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
       ivmsInstalledBy: newIvmsBy.trim() || undefined,
       dfmsInstalledBy2: newDfmsBy2.trim() || undefined,
       mobDate: newMobDate || undefined,
-      extraDocs: Object.keys(cleanExtra).length > 0 ? cleanExtra : undefined,
       docs: newDocs,
     });
 
@@ -422,18 +637,59 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             Showing <span className="font-mono-tabular font-semibold text-slate-700">{filteredRows.length}</span> of{' '}
-            <span className="font-mono-tabular font-semibold text-slate-700">{enriched.length}</span> units · Click any cell to edit dates, details, or mark as{' '}
-            <span className="font-mono-tabular">*</span> / <span className="font-mono-tabular">AV</span>.
+            <span className="font-mono-tabular font-semibold text-slate-700">{enriched.length}</span> units · Use column header filter arrows to sort/filter, or click any cell to edit.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowAddModal(true)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#FFC000] hover:bg-[#E6AD00] text-slate-950 border-b-2 border-[#B38600] rounded-md transition-colors whitespace-nowrap cursor-pointer"
-        >
-          <Plus className="w-4 h-4" aria-hidden="true" />
-          <span>Add Unit Row</span>
-        </button>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {(activeHeaderFilterCount > 0 || sortState !== null) && (
+            <button
+              type="button"
+              onClick={() => {
+                setColumnFilters({});
+                setSortState(null);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>
+                Clear Header Filters
+                {activeHeaderFilterCount > 0 ? ` (${activeHeaderFilterCount})` : ''}
+              </span>
+            </button>
+          )}
+          <input
+            ref={docImportInputRef}
+            type="file"
+            accept=".xlsx,.xls,.csv"
+            multiple
+            onChange={(e) => {
+              const files = e.target.files ? Array.from(e.target.files) : [];
+              if (files.length > 0) {
+                onImportDocuments(files);
+                e.target.value = '';
+              }
+            }}
+            className="hidden"
+            aria-label="Import Document Register Excel or CSV files"
+          />
+          <button
+            type="button"
+            onClick={() => docImportInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Upload className="w-3.5 h-3.5 text-slate-700" aria-hidden="true" />
+            <span>Import Documents (.xlsx/.csv)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowAddModal(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#FFC000] hover:bg-[#E6AD00] text-slate-950 border-b-2 border-[#B38600] rounded-md transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span>Add Unit Row</span>
+          </button>
+        </div>
       </div>
 
       <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
@@ -441,17 +697,263 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
           <table className="w-max min-w-full text-[11px] border-collapse">
             <thead className="sticky top-0 z-20 bg-[#FFC000] text-slate-950 border-b-2 border-[#C79200]">
               <tr>
-                {REGISTER_COLUMNS.map((col, colIdx) => (
-                  <th
-                    key={col.key}
-                    className={`py-2.5 px-2 font-semibold whitespace-nowrap ${col.minW} ${
-                      col.align === 'center' ? 'text-center' : 'text-left'
-                    } ${colIdx > 0 ? 'border-l border-slate-900/15' : ''}`}
-                    title={col.label}
-                  >
-                    {col.label}
-                  </th>
-                ))}
+                {REGISTER_COLUMNS.map((col, colIdx) => {
+                  const cf = columnFilters[col.key];
+                  const isFiltered = Boolean(
+                    cf &&
+                      (cf.selectedValues !== undefined ||
+                        (cf.docStatus && cf.docStatus !== 'ALL'))
+                  );
+                  const isSorted = sortState?.colKey === col.key;
+                  const isOpen = openHeaderCol === col.key;
+                  const anchorRight = colIdx >= REGISTER_COLUMNS.length - 5;
+
+                  const filteredOptions = isOpen
+                    ? openColumnOptions.filter((v) =>
+                        headerValueSearch.trim()
+                          ? v.toLowerCase().includes(headerValueSearch.trim().toLowerCase())
+                          : true
+                      )
+                    : [];
+                  const currentSelection =
+                    columnFilters[col.key]?.selectedValues ?? openColumnOptions;
+
+                  return (
+                    <th
+                      key={col.key}
+                      className={`relative py-2 px-2 font-semibold whitespace-nowrap select-none ${col.minW} ${
+                        colIdx > 0 ? 'border-l border-slate-900/15' : ''
+                      }`}
+                    >
+                      <div
+                        className={`flex items-center gap-1.5 ${
+                          col.align === 'center' ? 'justify-between' : 'justify-between'
+                        }`}
+                      >
+                        <span
+                          className={
+                            col.align === 'center' ? 'mx-auto pl-2' : ''
+                          }
+                          title={col.label}
+                        >
+                          {col.label}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Filter or sort ${col.label}`}
+                          aria-expanded={isOpen}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (isOpen) {
+                              setOpenHeaderCol(null);
+                            } else {
+                              setHeaderValueSearch('');
+                              setOpenHeaderCol(col.key);
+                            }
+                          }}
+                          className={`w-4 h-4 rounded-xs shrink-0 inline-flex items-center justify-center border transition-colors cursor-pointer ${
+                            isFiltered || isSorted
+                              ? 'bg-slate-900 text-[#FFC000] border-slate-900'
+                              : 'bg-white/75 hover:bg-white text-slate-800 border-slate-900/20'
+                          }`}
+                        >
+                          {isFiltered ? (
+                            <Filter className="w-2.5 h-2.5" aria-hidden="true" />
+                          ) : (
+                            <ChevronDown className="w-3 h-3" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+
+                      {isOpen && (
+                        <div
+                          ref={headerPopoverRef}
+                          onClick={(e) => e.stopPropagation()}
+                          className={`absolute ${
+                            anchorRight ? 'right-0' : 'left-0'
+                          } top-full mt-1 z-50 w-64 bg-white border border-slate-300 rounded-lg shadow-xl p-2.5 text-left text-slate-800 font-normal`}
+                        >
+                          <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
+                            <span className="text-[11px] font-bold text-slate-900 truncate">
+                              {col.label}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setOpenHeaderCol(null)}
+                              className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+
+                          {/* Sort Actions */}
+                          <div className="grid grid-cols-2 gap-1.5 py-2 border-b border-slate-200">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSortState({ colKey: col.key, dir: 'asc' })
+                              }
+                              className={`inline-flex items-center justify-center gap-1 py-1 px-2 text-[11px] font-semibold rounded border cursor-pointer ${
+                                sortState?.colKey === col.key && sortState.dir === 'asc'
+                                  ? 'bg-[#FFC000] border-[#B38600] text-slate-950'
+                                  : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                              }`}
+                            >
+                              <ArrowDownAZ className="w-3.5 h-3.5" />
+                              <span>Sort A-Z</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSortState({ colKey: col.key, dir: 'desc' })
+                              }
+                              className={`inline-flex items-center justify-center gap-1 py-1 px-2 text-[11px] font-semibold rounded border cursor-pointer ${
+                                sortState?.colKey === col.key && sortState.dir === 'desc'
+                                  ? 'bg-[#FFC000] border-[#B38600] text-slate-950'
+                                  : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                              }`}
+                            >
+                              <ArrowUpZA className="w-3.5 h-3.5" />
+                              <span>Sort Z-A</span>
+                            </button>
+                          </div>
+
+                          {/* Expiry quick filters for compliance date columns */}
+                          {col.kind === 'doc' && (
+                            <div className="py-2 border-b border-slate-200 space-y-1">
+                              <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wide">
+                                Expiry Status
+                              </div>
+                              <div className="grid grid-cols-2 gap-1">
+                                {(
+                                  [
+                                    ['ALL', 'All'],
+                                    ['EXPIRED', 'Expired (< Today)'],
+                                    ['THIS_MONTH', 'This Month'],
+                                    ['VALID', 'Valid Later'],
+                                  ] as Array<[DocQuickStatus, string]>
+                                ).map(([statusKey, label]) => {
+                                  const activeStatus =
+                                    (columnFilters[col.key]?.docStatus || 'ALL') ===
+                                    statusKey;
+                                  return (
+                                    <button
+                                      key={statusKey}
+                                      type="button"
+                                      onClick={() =>
+                                        setColumnDocStatus(col.key, statusKey)
+                                      }
+                                      className={`py-1 px-1.5 text-[10px] font-semibold rounded border text-left truncate cursor-pointer ${
+                                        activeStatus
+                                          ? 'bg-slate-900 text-[#FFC000] border-slate-900'
+                                          : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                                      }`}
+                                    >
+                                      {label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Search + Distinct Value Checkboxes */}
+                          <div className="pt-2 space-y-1.5">
+                            <div className="relative">
+                              <Search className="w-3 h-3 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                              <input
+                                type="text"
+                                value={headerValueSearch}
+                                onChange={(e) => setHeaderValueSearch(e.target.value)}
+                                placeholder="Search values..."
+                                className="w-full h-7 pl-6 pr-2 text-[11px] bg-slate-50 border border-slate-300 rounded text-slate-900 focus:outline-none focus:border-[#0096D1]"
+                              />
+                            </div>
+
+                            <div className="flex items-center justify-between text-[10px] font-semibold text-[#0284C7]">
+                              <button
+                                type="button"
+                                onClick={() => clearColumnFilter(col.key)}
+                                className="hover:underline cursor-pointer"
+                              >
+                                Select All ({openColumnOptions.length})
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setColumnFilters((prev) => ({
+                                    ...prev,
+                                    [col.key]: {
+                                      ...(prev[col.key] || {}),
+                                      selectedValues: [],
+                                    },
+                                  }))
+                                }
+                                className="text-slate-500 hover:text-slate-800 hover:underline cursor-pointer"
+                              >
+                                Clear Checks
+                              </button>
+                            </div>
+
+                            <div className="max-h-40 overflow-y-auto border border-slate-200 rounded bg-slate-50/50 divide-y divide-slate-100">
+                              {filteredOptions.length === 0 ? (
+                                <div className="py-3 text-center text-[11px] text-slate-400">
+                                  No matching values
+                                </div>
+                              ) : (
+                                filteredOptions.map((val) => {
+                                  const checked = currentSelection.includes(val);
+                                  return (
+                                    <label
+                                      key={val}
+                                      className="flex items-center gap-2 px-2 py-1 text-[11px] hover:bg-slate-100 cursor-pointer"
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        checked={checked}
+                                        onChange={() =>
+                                          toggleHeaderValue(
+                                            col.key,
+                                            val,
+                                            openColumnOptions
+                                          )
+                                        }
+                                        className="rounded border-slate-300 text-[#0284C7] focus:ring-0"
+                                      />
+                                      <span className="truncate font-mono-tabular">
+                                        {val}
+                                      </span>
+                                    </label>
+                                  );
+                                })
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="mt-2 pt-2 border-t border-slate-200 flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                clearColumnFilter(col.key);
+                                setOpenHeaderCol(null);
+                              }}
+                              className="px-2 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+                            >
+                              Reset
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setOpenHeaderCol(null)}
+                              className="px-3 py-1 text-[11px] font-semibold bg-[#FFC000] hover:bg-[#E6AD00] text-slate-950 rounded cursor-pointer"
+                            >
+                              Done
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
@@ -461,36 +963,13 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                     colSpan={REGISTER_COLUMNS.length}
                     className="py-12 text-center text-sm text-slate-500"
                   >
-                    No document records match your search or notification filter.
+                    No document records match your active filters.
                   </td>
                 </tr>
               ) : (
                 filteredRows.map((u) => {
                   const rec = u.docRecord;
                   const isHighlighted = highlightedUnitId === rec.id;
-
-                  const resolvedTextValue = (field: EditableTextField): string => {
-                    switch (field) {
-                      case 'make':
-                        return rec.make || inferMake(rec.description);
-                      case 'hireSub':
-                        return rec.hireSub || u.resolvedEquipmentType;
-                      case 'company':
-                        return u.resolvedVendor;
-                      case 'category':
-                        return rec.category || u.resolvedCategory;
-                      case 'description':
-                        return rec.description;
-                      case 'regNo':
-                        return rec.regNo;
-                      case 'model':
-                        return rec.model || inferModel(rec.description, rec.unitNumber);
-                      case 'ivmsInstalledBy':
-                        return rec.ivmsInstalledBy || '*';
-                      case 'dfmsInstalledBy2':
-                        return rec.dfmsInstalledBy2 || '*';
-                    }
-                  };
 
                   return (
                     <tr
@@ -519,7 +998,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                         }
 
                         if (col.kind === 'text') {
-                          const val = resolvedTextValue(col.key);
+                          const val = resolveTextFieldValue(u, col.key);
                           const isEditing =
                             editingCell?.docId === rec.id &&
                             editingCell?.colKey === col.key;
@@ -664,11 +1143,8 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                           );
                         }
 
-                        // Compliance date cell (doc or extraDoc)
-                        const raw =
-                          col.kind === 'doc'
-                            ? rec.docs[col.key]
-                            : rec.extraDocs?.[col.key] || '*';
+                        // Compliance date cell (unified DocumentType)
+                        const raw = rec.docs[col.key] || '*';
                         const isEditing =
                           editingCell?.docId === rec.id &&
                           editingCell?.colKey === col.key;
@@ -685,14 +1161,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                             key={col.key}
                             onClick={() => {
                               if (!isEditing) {
-                                startDateEdit(
-                                  rec.id,
-                                  col.key,
-                                  raw,
-                                  'date',
-                                  col.kind === 'doc' ? col.key : undefined,
-                                  col.kind === 'extraDoc' ? col.key : undefined
-                                );
+                                startDateEdit(rec.id, col.key, raw, 'date', col.key);
                               }
                             }}
                             title={
@@ -797,6 +1266,18 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    BRANCH
+                  </label>
+                  <input
+                    type="text"
+                    value={newBranch}
+                    onChange={(e) => setNewBranch(e.target.value)}
+                    placeholder="e.g. PLS00015"
+                    className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md font-mono-tabular focus:outline-none focus:ring-2 focus:ring-[#0096D1] focus:border-[#0096D1]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
                     MAKE
                   </label>
                   <input
@@ -867,7 +1348,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                     className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md font-mono-tabular focus:outline-none focus:ring-2 focus:ring-[#0096D1] focus:border-[#0096D1]"
                   />
                 </div>
-                <div className="sm:col-span-2 md:col-span-3">
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
                     VEH / EQPT DESCRIPTION
                   </label>
@@ -922,34 +1403,22 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                   Initial Compliance Expiry Dates (leave blank for *)
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                  {MODAL_EXPIRY_FIELDS.map((field) => {
-                    const val =
-                      field.kind === 'doc'
-                        ? newDocs[field.key as DocumentType]
-                        : newExtraDocs[field.key as ExtraRegisterDocType] || '*';
-
+                  {DOCUMENT_TYPES.map((dt) => {
+                    const val = newDocs[dt] || '*';
                     return (
-                      <div key={field.key}>
+                      <div key={dt}>
                         <label className="block text-[11px] font-medium text-slate-600 mb-0.5 truncate">
-                          {field.label}
+                          {dt}
                         </label>
                         <input
                           type="date"
                           value={val === '*' ? '' : val}
-                          onChange={(e) => {
-                            const nextVal = e.target.value || '*';
-                            if (field.kind === 'doc') {
-                              setNewDocs({
-                                ...newDocs,
-                                [field.key]: nextVal,
-                              });
-                            } else {
-                              setNewExtraDocs({
-                                ...newExtraDocs,
-                                [field.key]: nextVal,
-                              });
-                            }
-                          }}
+                          onChange={(e) =>
+                            setNewDocs({
+                              ...newDocs,
+                              [dt]: e.target.value || '*',
+                            })
+                          }
                           className="w-full h-8 px-2 text-xs border border-slate-300 rounded font-mono-tabular focus:outline-none focus:ring-1 focus:ring-[#0096D1] focus:border-[#0096D1]"
                         />
                       </div>

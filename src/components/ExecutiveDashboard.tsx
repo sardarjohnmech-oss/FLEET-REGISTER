@@ -1077,7 +1077,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Showing {metrics.matchingItems.length} matching records across{' '}
-              {metrics.downListUnits.length} units · Doc: {filters.documentType} ·
+              {metrics.downListUnits.length} units · Branch: {filters.branch} · Doc: {filters.documentType} ·
               Vendor: {filters.vendor} · Type: {filters.equipmentType}
             </p>
           </div>

@@ -49,6 +49,14 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
   const filteredBreakdowns = useMemo(() => {
     const q = filters.searchQuery.trim().toLowerCase();
     return data.breakdowns.filter((b) => {
+      if (
+        filters.branch &&
+        filters.branch !== 'ALL' &&
+        (b.branchPlant || 'PLS00015').trim().toUpperCase() !==
+          filters.branch.trim().toUpperCase()
+      ) {
+        return false;
+      }
       if (statusFilter !== 'ALL' && b.status !== statusFilter) return false;
       if (
         locationFilter !== 'ALL' &&
@@ -62,7 +70,7 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
       }
       return true;
     });
-  }, [data.breakdowns, statusFilter, locationFilter, filters.searchQuery]);
+  }, [data.breakdowns, filters.branch, statusFilter, locationFilter, filters.searchQuery]);
 
   const kpis = useMemo(() => {
     const activeUP = data.breakdowns.filter((b) => b.status === 'UP').length;

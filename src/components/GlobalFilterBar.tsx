@@ -14,6 +14,7 @@ interface GlobalFilterBarProps {
   filters: GlobalFilters;
   onChange: (next: GlobalFilters) => void;
   onResetFilters: () => void;
+  branches: string[];
   vendors: string[];
   sourceFileName?: string;
 }
@@ -24,6 +25,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
   filters,
   onChange,
   onResetFilters,
+  branches,
   vendors,
   sourceFileName,
 }) => {
@@ -45,7 +47,30 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
       className="bg-white border-b border-slate-200 lg:sticky lg:top-14 z-30 no-print"
     >
       <div className="w-full px-3 sm:px-5 py-3">
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5 items-end">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 items-end">
+          {/* Branch */}
+          <div className="flex flex-col gap-1">
+            <label
+              htmlFor="filter-branch"
+              className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide"
+            >
+              Branch
+            </label>
+            <select
+              id="filter-branch"
+              value={filters.branch}
+              onChange={(e) => updateField('branch', e.target.value)}
+              className="h-9 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-md text-slate-900 font-medium font-mono-tabular focus:outline-none focus:ring-2 focus:ring-[#0096D1] focus:border-[#0096D1]"
+            >
+              <option value="ALL">ALL</option>
+              {branches.map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
+            </select>
+          </div>
+
           {/* Month */}
           <div className="flex flex-col gap-1">
             <label
@@ -194,7 +219,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
           </div>
 
           {/* Search Box */}
-          <div className="col-span-2 sm:col-span-3 lg:col-span-1 flex flex-col gap-1">
+          <div className="col-span-2 sm:col-span-4 lg:col-span-1 flex flex-col gap-1">
             <label
               htmlFor="filter-search"
               className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide"
@@ -224,6 +249,8 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
             <span className="font-medium text-slate-700">
               Period: {formatDisplayDate(monthStart)} to {formatDisplayDate(monthEnd)}
             </span>
+            <span aria-hidden="true">·</span>
+            <span>Branch: {filters.branch}</span>
             <span aria-hidden="true">·</span>
             <span>Next Month Window: {nextMonthLabel}</span>
             <span aria-hidden="true">·</span>

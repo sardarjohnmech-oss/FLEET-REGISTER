@@ -8,12 +8,39 @@ import {
   PMServiceRecord,
 } from '../types/fleet';
 
-function makeDocs(overrides: Partial<Record<DocumentType, string>>): Record<DocumentType, string> {
+type LegacyOrCurrentDocKey =
+  | DocumentType
+  | 'TPI'
+  | 'LOAD TEST'
+  | 'SPEEDLIMIT'
+  | 'CIVIL DEFENCE'
+  | 'MM'
+  | 'CALIBRATION'
+  | 'CALIBRATION2';
+
+function makeDocs(
+  overrides: Partial<Record<LegacyOrCurrentDocKey, string>>
+): Record<DocumentType, string> {
   const base = {} as Record<DocumentType, string>;
   for (const dt of DOCUMENT_TYPES) {
     base[dt] = '*';
   }
-  return { ...base, ...overrides };
+  const aliasMap: Partial<Record<LegacyOrCurrentDocKey, DocumentType>> = {
+    TPI: 'TP',
+    'LOAD TEST': 'Load Test',
+    SPEEDLIMIT: 'SPEED LIMITER',
+    'CIVIL DEFENCE': 'Civil Defance',
+  };
+  for (const [key, val] of Object.entries(overrides) as Array<
+    [LegacyOrCurrentDocKey, string | undefined]
+  >) {
+    if (!val) continue;
+    const targetKey = aliasMap[key] || (DOCUMENT_TYPES.includes(key as DocumentType) ? (key as DocumentType) : null);
+    if (targetKey) {
+      base[targetKey] = val;
+    }
+  }
+  return base;
 }
 
 const SAMPLE_MASTER_LIST: MasterUnit[] = [

@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import { Plus, Upload, X } from 'lucide-react';
 import {
   EQUIPMENT_TYPES,
   EquipmentType,
@@ -16,6 +16,7 @@ interface MasterFleetViewProps {
   filters: GlobalFilters;
   onUpdateMasterUnit: (unitId: string, patch: Partial<MasterUnit>) => void;
   onAddMasterUnit: (unit: Omit<MasterUnit, 'id' | 'slNo'>) => void;
+  onImportMasterList: (files: File[]) => void;
 }
 
 export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
@@ -23,8 +24,10 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
   filters,
   onUpdateMasterUnit,
   onAddMasterUnit,
+  onImportMasterList,
 }) => {
   const [showAddMaster, setShowAddMaster] = useState(false);
+  const masterImportInputRef = useRef<HTMLInputElement>(null);
 
   // Add Master Unit Form
   const [mCompany, setMCompany] = useState('STS');
@@ -47,7 +50,8 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
         m.unitNumber,
         m.regNo,
         m.description,
-        filters
+        filters,
+        m.branchPlant
       )
     );
   }, [data.masterList, filters]);
@@ -92,14 +96,39 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowAddMaster(true)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#FFC000] hover:bg-[#E6AD00] text-slate-950 border-b-2 border-[#B38600] rounded-md transition-colors whitespace-nowrap cursor-pointer"
-        >
-          <Plus className="w-4 h-4" aria-hidden="true" />
-          <span>Add Master Unit</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <input
+            ref={masterImportInputRef}
+            type="file"
+            accept=".xlsx,.xls,.csv"
+            multiple
+            onChange={(e) => {
+              const files = e.target.files ? Array.from(e.target.files) : [];
+              if (files.length > 0) {
+                onImportMasterList(files);
+                e.target.value = '';
+              }
+            }}
+            className="hidden"
+            aria-label="Import Master Fleet List Excel or CSV files"
+          />
+          <button
+            type="button"
+            onClick={() => masterImportInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Upload className="w-3.5 h-3.5 text-slate-700" aria-hidden="true" />
+            <span>Import Master List (.xlsx/.csv)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowAddMaster(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#FFC000] hover:bg-[#E6AD00] text-slate-950 border-b-2 border-[#B38600] rounded-md transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span>Add Master Unit</span>
+          </button>
+        </div>
       </div>
 
       {/* MASTER LIST TABLE */}

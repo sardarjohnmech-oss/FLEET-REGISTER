@@ -6,7 +6,6 @@ import {
   EquipmentType,
   EQUIPMENT_TYPES,
   EXPIRY_BUCKETS,
-  EXTRA_REGISTER_DOC_TYPES,
   ExpiryBucket,
   FLEET_CATEGORIES,
   FleetCategory,
@@ -177,10 +176,17 @@ export function resolveEnrichedUnits(data: FleetWorkbookData): EnrichedDocumentU
     }
 
     const resolvedCategory =
-      masterUnit?.category || inferCategory(docRecord.unitNumber, docRecord.description);
-    const resolvedVendor = (masterUnit?.company || docRecord.company || 'STS').trim();
+      normalizeCategory(docRecord.category) ||
+      masterUnit?.category ||
+      inferCategory(docRecord.unitNumber, docRecord.description);
+    const resolvedVendor = (docRecord.company || masterUnit?.company || 'STS').trim();
     const resolvedEquipmentType =
       masterUnit?.equipmentType || normalizeEquipmentType(undefined, resolvedVendor);
+    const resolvedBranch = (
+      docRecord.branch ||
+      masterUnit?.branchPlant ||
+      'PLS00015'
+    ).trim();
 
     return {
       docRecord,
@@ -188,6 +194,7 @@ export function resolveEnrichedUnits(data: FleetWorkbookData): EnrichedDocumentU
       resolvedCategory,
       resolvedEquipmentType,
       resolvedVendor,
+      resolvedBranch,
     };
   });
 }
@@ -203,14 +210,35 @@ export function getUniqueVendors(data: FleetWorkbookData): string[] {
   return Array.from(set);
 }
 
+export function getUniqueBranches(data: FleetWorkbookData): string[] {
+  const set = new Set<string>(['PLS00015']);
+  for (const m of data.masterList) {
+    if (m.branchPlant.trim()) set.add(m.branchPlant.trim().toUpperCase());
+  }
+  for (const d of data.documents) {
+    if (d.branch?.trim()) set.add(d.branch.trim().toUpperCase());
+  }
+  for (const b of data.breakdowns) {
+    if (b.branchPlant.trim()) set.add(b.branchPlant.trim().toUpperCase());
+  }
+  return Array.from(set).sort();
+}
+
 export function matchesVendorTypeSearch(
   vendor: string,
   equipmentType: EquipmentType,
   unitNumber: string,
   regNo: string,
   description: string,
-  filters: GlobalFilters
+  filters: GlobalFilters,
+  branch?: string
 ): boolean {
+  if (filters.branch && filters.branch !== 'ALL') {
+    const resolvedBranch = (branch || 'PLS00015').trim().toLowerCase();
+    if (resolvedBranch !== filters.branch.trim().toLowerCase()) {
+      return false;
+    }
+  }
   if (filters.vendor !== 'ALL') {
     if (vendor.trim().toLowerCase() !== filters.vendor.trim().toLowerCase()) {
       return false;
@@ -223,7 +251,7 @@ export function matchesVendorTypeSearch(
   }
   if (filters.searchQuery.trim()) {
     const q = filters.searchQuery.trim().toLowerCase();
-    const hay = `${unitNumber} ${regNo} ${description} ${vendor}`.toLowerCase();
+    const hay = `${unitNumber} ${regNo} ${description} ${vendor} ${branch || ''}`.toLowerCase();
     if (!hay.includes(q)) return false;
   }
   return true;
@@ -283,11 +311,12 @@ export function computeDashboardMetrics(
       m.unitNumber,
       m.regNo,
       m.description,
-      filters
+      filters,
+      m.branchPlant
     )
   );
 
-  // Filter document register units by Vendor, Type, and Search
+  // Filter document register units by Branch, Vendor, Type, and Search
   const filteredDocUnits = enrichedUnits.filter((u) =>
     matchesVendorTypeSearch(
       u.resolvedVendor,
@@ -295,7 +324,8 @@ export function computeDashboardMetrics(
       u.docRecord.unitNumber,
       u.docRecord.regNo,
       u.docRecord.description,
-      filters
+      filters,
+      u.resolvedBranch
     )
   );
 
@@ -459,7 +489,8 @@ export function computeDescriptionBreakdown(
               m.unitNumber,
               m.regNo,
               m.description,
-              filters
+              filters,
+              m.branchPlant
             )
           )
           .map((m) => ({
@@ -475,7 +506,8 @@ export function computeDescriptionBreakdown(
               u.docRecord.unitNumber,
               u.docRecord.regNo,
               u.docRecord.description,
-              filters
+              filters,
+              u.resolvedBranch
             )
           )
           .map((u) => ({
@@ -661,15 +693,5 @@ export function inferModel(description: string, unitNumber?: string): string {
 }
 
 export function getAllRegisterExpiryValues(rec: DocumentRecord): string[] {
-  const vals: string[] = [];
-  for (const dt of DOCUMENT_TYPES) {
-    vals.push(rec.docs[dt]);
-  }
-  if (rec.extraDocs) {
-    for (const dt of EXTRA_REGISTER_DOC_TYPES) {
-      const v = rec.extraDocs[dt];
-      if (v) vals.push(v);
-    }
-  }
-  return vals;
+  return DOCUMENT_TYPES.map((dt) => rec.docs[dt] || '*');
 }

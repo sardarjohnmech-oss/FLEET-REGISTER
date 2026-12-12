@@ -2,16 +2,18 @@ export const DOCUMENT_TYPES = [
   'ROP',
   'RAS',
   'VOC',
-  'MM',
-  'IVMS',
   'DFMS',
-  'SPEEDLIMIT',
-  'TPI',
+  'TP',
+  'Load Test',
+  'WIRE ROPE',
+  'HAND RAIL MPI',
   'MPI',
-  'LOAD TEST',
-  'CALIBRATION',
-  'CALIBRATION2',
-  'CIVIL DEFENCE',
+  'IVMS',
+  'Technical Specifcation',
+  'Civil Defance',
+  'Relife Value',
+  'SPEED LIMITER',
+  'Center of Gravity',
 ] as const;
 
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
@@ -68,19 +70,10 @@ export interface MasterUnit {
   remark: string;
 }
 
-export const EXTRA_REGISTER_DOC_TYPES = [
-  'WIRE ROPE',
-  'HAND RAIL MPI',
-  'Technical Specifcation',
-  'Relife Value',
-  'Center of Gravity',
-] as const;
-
-export type ExtraRegisterDocType = (typeof EXTRA_REGISTER_DOC_TYPES)[number];
-
 export interface DocumentRecord {
   id: string;
   slNo: number;
+  branch?: string;
   company: string;
   unitNumber: string;
   regNo: string;
@@ -92,7 +85,6 @@ export interface DocumentRecord {
   ivmsInstalledBy?: string;
   dfmsInstalledBy2?: string;
   mobDate?: string;
-  extraDocs?: Partial<Record<ExtraRegisterDocType, string>>;
   docs: Record<DocumentType, string>;
 }
 
@@ -142,6 +134,7 @@ export interface FleetWorkbookData {
 }
 
 export interface GlobalFilters {
+  branch: 'ALL' | string;
   month: number; // 0-11
   year: number;
   documentType: 'ALL' | DocumentType;
@@ -165,6 +158,7 @@ export interface EnrichedDocumentUnit {
   resolvedCategory: FleetCategory;
   resolvedEquipmentType: EquipmentType;
   resolvedVendor: string;
+  resolvedBranch: string;
 }
 
 export interface MatchingDocItem {

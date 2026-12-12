@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, X } from 'lucide-react';
 import { INITIAL_SAMPLE_WORKBOOK } from './data/sampleData';
 import {
   ActiveTab,
   BreakdownRecord,
+  DOCUMENT_TYPES,
   DocumentRecord,
   DocumentType,
   FleetWorkbookData,
@@ -11,8 +12,30 @@ import {
   MasterUnit,
   PMServiceRecord,
 } from './types/fleet';
-import { exportFullWorkbook, parseExcelWorkbook } from './utils/excelSync';
-import { getUniqueVendors, computeDashboardMetrics } from './utils/fleetEngine';
+import {
+  exportFullWorkbook,
+  parseDocumentsItems,
+  parseExcelWorkbookForMerge,
+  parseMasterListItems,
+  parsePMServiceItems,
+} from './utils/excelSync';
+import {
+  computeDashboardMetrics,
+  getUniqueBranches,
+  getUniqueVendors,
+} from './utils/fleetEngine';
+import {
+  mergeDocumentItems,
+  mergeMasterListItems,
+  mergePMServiceItems,
+  mergeWorkbookPayload,
+} from './utils/fleetMerge';
+import {
+  loadActiveWorkbookFromIDB,
+  loadUploadedSnapshotFromIDB,
+  saveActiveWorkbookToIDB,
+  saveUploadedSnapshotToIDB,
+} from './utils/fleetStorage';
 import { SidebarNav } from './components/SidebarNav';
 import { TopNavHeader } from './components/TopNavHeader';
 import { GlobalFilterBar } from './components/GlobalFilterBar';
@@ -35,6 +58,7 @@ function createDefaultFilters(): GlobalFilters {
   const now = new Date();
   const yr = now.getFullYear();
   return {
+    branch: 'ALL',
     month: now.getMonth(),
     year: yr >= 2025 && yr <= 2031 ? yr : 2026,
     documentType: 'ALL',
@@ -42,6 +66,46 @@ function createDefaultFilters(): GlobalFilters {
     vendor: 'ALL',
     equipmentType: 'ALL',
     searchQuery: '',
+  };
+}
+
+function normalizeWorkbookDocuments(parsed: FleetWorkbookData): FleetWorkbookData {
+  const aliasMap: Record<string, DocumentType> = {
+    TPI: 'TP',
+    'LOAD TEST': 'Load Test',
+    SPEEDLIMIT: 'SPEED LIMITER',
+    'CIVIL DEFENCE': 'Civil Defance',
+  };
+  return {
+    ...parsed,
+    documents: parsed.documents.map((doc) => {
+      const legacy = doc as DocumentRecord & {
+        extraDocs?: Record<string, string>;
+        docs: Record<string, string>;
+      };
+      const nextDocs = {} as Record<DocumentType, string>;
+      for (const dt of DOCUMENT_TYPES) {
+        nextDocs[dt] = '*';
+      }
+      if (legacy.docs) {
+        for (const [k, v] of Object.entries(legacy.docs)) {
+          if (!v) continue;
+          const mapped = aliasMap[k] || (DOCUMENT_TYPES.includes(k as DocumentType) ? (k as DocumentType) : null);
+          if (mapped) nextDocs[mapped] = v;
+        }
+      }
+      if (legacy.extraDocs) {
+        for (const [k, v] of Object.entries(legacy.extraDocs)) {
+          if (v && DOCUMENT_TYPES.includes(k as DocumentType)) {
+            nextDocs[k as DocumentType] = v;
+          }
+        }
+      }
+      return {
+        ...doc,
+        docs: nextDocs,
+      };
+    }),
   };
 }
 
@@ -55,7 +119,7 @@ function loadInitialWorkbook(): FleetWorkbookData {
         Array.isArray(parsed.masterList) &&
         Array.isArray(parsed.documents)
       ) {
-        return parsed;
+        return normalizeWorkbookDocuments(parsed);
       }
     }
   } catch {
@@ -91,22 +155,95 @@ export default function App() {
     message: string;
   } | null>(null);
 
+  const workbookRef = useRef<FleetWorkbookData>(workbook);
+  workbookRef.current = workbook;
+  const hasUserMutatedRef = useRef(false);
+  const idbHydratedRef = useRef(false);
+
+  // Hydrate full workbook & uploaded snapshot from IndexedDB on startup
   useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [idbActive, idbUploaded] = await Promise.all([
+          loadActiveWorkbookFromIDB(),
+          loadUploadedSnapshotFromIDB(),
+        ]);
+        if (cancelled) return;
+        if (idbUploaded) {
+          setHasUploadedSource(true);
+        }
+        if (
+          !hasUserMutatedRef.current &&
+          idbActive &&
+          Array.isArray(idbActive.masterList) &&
+          Array.isArray(idbActive.documents)
+        ) {
+          const normalized = normalizeWorkbookDocuments(idbActive);
+          workbookRef.current = normalized;
+          setWorkbook(normalized);
+        }
+      } finally {
+        idbHydratedRef.current = true;
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Persist every workbook state change to IndexedDB + localStorage
+  useEffect(() => {
+    if (!idbHydratedRef.current && !hasUserMutatedRef.current) {
+      return;
+    }
+    void saveActiveWorkbookToIDB(workbook);
     try {
       localStorage.setItem(STORAGE_ACTIVE_KEY, JSON.stringify(workbook));
     } catch {
-      // Ignore quota errors cleanly
+      // IndexedDB holds full data even if localStorage hits quota
     }
   }, [workbook]);
+
+  const persistWorkbookAndSnapshot = async (nextWorkbook: FleetWorkbookData) => {
+    hasUserMutatedRef.current = true;
+    workbookRef.current = nextWorkbook;
+    setWorkbook(nextWorkbook);
+    setHasUploadedSource(true);
+
+    await Promise.all([
+      saveActiveWorkbookToIDB(nextWorkbook),
+      saveUploadedSnapshotToIDB(nextWorkbook),
+    ]);
+
+    try {
+      localStorage.setItem(STORAGE_ACTIVE_KEY, JSON.stringify(nextWorkbook));
+      localStorage.setItem(STORAGE_UPLOADED_KEY, JSON.stringify(nextWorkbook));
+    } catch {
+      // IndexedDB preserves full snapshot even if localStorage quota is reached
+    }
+  };
+
+  const applyWorkbookEdit = (
+    updater: (prev: FleetWorkbookData) => FleetWorkbookData
+  ) => {
+    hasUserMutatedRef.current = true;
+    setWorkbook((prev) => {
+      const next = updater(prev);
+      workbookRef.current = next;
+      return next;
+    });
+  };
 
   const showToast = (type: 'success' | 'error', message: string) => {
     setToast({ type, message });
     setTimeout(() => {
       setToast((prev) => (prev?.message === message ? null : prev));
-    }, 4500);
+    }, 5000);
   };
 
   const vendors = useMemo(() => getUniqueVendors(workbook), [workbook]);
+  const branches = useMemo(() => getUniqueBranches(workbook), [workbook]);
 
   const sidebarCounts = useMemo(() => {
     const computed = computeDashboardMetrics(workbook, filters);
@@ -119,37 +256,192 @@ export default function App() {
     };
   }, [workbook, filters]);
 
-  const handleImportExcel = async (file: File) => {
+  const handleImportExcel = async (files: File[]) => {
     try {
-      const buffer = await file.arrayBuffer();
-      const parsed = parseExcelWorkbook(buffer, file.name);
-      if (
-        parsed.masterList.length === 0 &&
-        parsed.documents.length === 0 &&
-        parsed.pmServices.length === 0 &&
-        parsed.breakdowns.length === 0
-      ) {
+      let current = workbookRef.current;
+      let totalAdded = 0;
+      let totalUpdated = 0;
+      let recognizedFiles = 0;
+
+      for (const file of files) {
+        const buffer = await file.arrayBuffer();
+        const payload = parseExcelWorkbookForMerge(buffer, file.name);
+        const hasAnySheet =
+          (payload.masterList && payload.masterList.length > 0) ||
+          (payload.documents && payload.documents.length > 0) ||
+          (payload.pmServices && payload.pmServices.length > 0) ||
+          (payload.breakdowns && payload.breakdowns.length > 0);
+
+        if (!hasAnySheet) {
+          continue;
+        }
+        recognizedFiles++;
+        const summary = mergeWorkbookPayload(current, payload);
+        current = summary.workbook;
+        totalAdded += summary.totalAdded;
+        totalUpdated += summary.totalUpdated;
+      }
+
+      if (recognizedFiles === 0) {
         showToast(
           'error',
-          `No recognizable sheets (MASTER LIST, DOCUMENTS, PM SERVICE, BD) found in "${file.name}".`
+          `No recognizable sheets (MASTER LIST, DOCUMENTS, PM SERVICE, BD) found in selected file(s).`
         );
         return;
       }
 
-      setWorkbook(parsed);
-      try {
-        localStorage.setItem(STORAGE_UPLOADED_KEY, JSON.stringify(parsed));
-        setHasUploadedSource(true);
-      } catch {
-        // Ignore storage limits
-      }
+      await persistWorkbookAndSnapshot(current);
+      const fileLabel =
+        files.length === 1 ? `"${files[0].name}"` : `${recognizedFiles} files`;
       showToast(
         'success',
-        `Imported "${file.name}": ${parsed.masterList.length} master units, ${parsed.documents.length} doc rows, ${parsed.pmServices.length} PM records, ${parsed.breakdowns.length} BD logs.`
+        `Saved & merged ${fileLabel}: +${totalAdded} new added, ${totalUpdated} existing fleet records matched & updated.`
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to parse Excel file.';
       showToast('error', `Import failed: ${msg}`);
+    }
+  };
+
+  const handleImportDocuments = async (files: File[]) => {
+    try {
+      let currentDocs = workbookRef.current.documents;
+      let totalAdded = 0;
+      let totalUpdated = 0;
+      let importedCount = 0;
+      let lastFileName = workbookRef.current.sourceFileName;
+
+      for (const file of files) {
+        const buffer = await file.arrayBuffer();
+        const items = parseDocumentsItems(buffer);
+        if (items.length === 0) continue;
+        importedCount++;
+        lastFileName = file.name;
+        const merged = mergeDocumentItems(currentDocs, items);
+        currentDocs = merged.records;
+        totalAdded += merged.stats.added;
+        totalUpdated += merged.stats.updated;
+      }
+
+      if (importedCount === 0) {
+        showToast(
+          'error',
+          `No recognizable Document Register rows found in selected file(s).`
+        );
+        return;
+      }
+
+      const nextWorkbook: FleetWorkbookData = {
+        ...workbookRef.current,
+        documents: currentDocs,
+        sourceFileName: lastFileName,
+        lastImportedAt: new Date().toISOString(),
+      };
+      await persistWorkbookAndSnapshot(nextWorkbook);
+      setHighlightedUnitId(null);
+      const fileLabel =
+        files.length === 1 ? `"${files[0].name}"` : `${importedCount} files`;
+      showToast(
+        'success',
+        `Saved Document Register from ${fileLabel}: +${totalAdded} new added, ${totalUpdated} existing fleets matched & updated.`
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to parse Document Register file.';
+      showToast('error', `Document Register import failed: ${msg}`);
+    }
+  };
+
+  const handleImportMasterList = async (files: File[]) => {
+    try {
+      let currentMaster = workbookRef.current.masterList;
+      let totalAdded = 0;
+      let totalUpdated = 0;
+      let importedCount = 0;
+      let lastFileName = workbookRef.current.sourceFileName;
+
+      for (const file of files) {
+        const buffer = await file.arrayBuffer();
+        const items = parseMasterListItems(buffer);
+        if (items.length === 0) continue;
+        importedCount++;
+        lastFileName = file.name;
+        const merged = mergeMasterListItems(currentMaster, items);
+        currentMaster = merged.records;
+        totalAdded += merged.stats.added;
+        totalUpdated += merged.stats.updated;
+      }
+
+      if (importedCount === 0) {
+        showToast(
+          'error',
+          `No recognizable Master Fleet List rows found in selected file(s).`
+        );
+        return;
+      }
+
+      const nextWorkbook: FleetWorkbookData = {
+        ...workbookRef.current,
+        masterList: currentMaster,
+        sourceFileName: lastFileName,
+        lastImportedAt: new Date().toISOString(),
+      };
+      await persistWorkbookAndSnapshot(nextWorkbook);
+      const fileLabel =
+        files.length === 1 ? `"${files[0].name}"` : `${importedCount} files`;
+      showToast(
+        'success',
+        `Saved Master Fleet List from ${fileLabel}: +${totalAdded} new added, ${totalUpdated} existing units matched & updated.`
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to parse Master Fleet file.';
+      showToast('error', `Master Fleet import failed: ${msg}`);
+    }
+  };
+
+  const handleImportPMServices = async (files: File[]) => {
+    try {
+      let currentPm = workbookRef.current.pmServices;
+      let totalAdded = 0;
+      let totalUpdated = 0;
+      let importedCount = 0;
+      let lastFileName = workbookRef.current.sourceFileName;
+
+      for (const file of files) {
+        const buffer = await file.arrayBuffer();
+        const items = parsePMServiceItems(buffer);
+        if (items.length === 0) continue;
+        importedCount++;
+        lastFileName = file.name;
+        const merged = mergePMServiceItems(currentPm, items);
+        currentPm = merged.records;
+        totalAdded += merged.stats.added;
+        totalUpdated += merged.stats.updated;
+      }
+
+      if (importedCount === 0) {
+        showToast(
+          'error',
+          `No recognizable PM Service Schedule rows found in selected file(s).`
+        );
+        return;
+      }
+
+      const nextWorkbook: FleetWorkbookData = {
+        ...workbookRef.current,
+        pmServices: currentPm,
+        sourceFileName: lastFileName,
+        lastImportedAt: new Date().toISOString(),
+      };
+      await persistWorkbookAndSnapshot(nextWorkbook);
+      const fileLabel =
+        files.length === 1 ? `"${files[0].name}"` : `${importedCount} files`;
+      showToast(
+        'success',
+        `Saved PM Service Schedule from ${fileLabel}: +${totalAdded} new added, ${totalUpdated} existing units matched & updated.`
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to parse PM Service file.';
+      showToast('error', `PM Service import failed: ${msg}`);
     }
   };
 
@@ -158,41 +450,70 @@ export default function App() {
     showToast('success', 'Exported updated workbook (.xlsx) with all sheets.');
   };
 
-  const handleResetData = () => {
+  const handleResetData = async () => {
+    hasUserMutatedRef.current = true;
+    try {
+      const idbUploaded = await loadUploadedSnapshotFromIDB();
+      if (idbUploaded) {
+        const normalized = normalizeWorkbookDocuments(idbUploaded);
+        workbookRef.current = normalized;
+        setWorkbook(normalized);
+        showToast(
+          'success',
+          `Reset edits back to saved uploaded data (${normalized.sourceFileName || 'Workbook'}).`
+        );
+        return;
+      }
+    } catch {
+      // Check localStorage fallback
+    }
     try {
       const uploadedRaw = localStorage.getItem(STORAGE_UPLOADED_KEY);
       if (uploadedRaw) {
-        const uploaded = JSON.parse(uploadedRaw) as FleetWorkbookData;
+        const uploaded = normalizeWorkbookDocuments(
+          JSON.parse(uploadedRaw) as FleetWorkbookData
+        );
+        workbookRef.current = uploaded;
         setWorkbook(uploaded);
         showToast(
           'success',
-          `Reset edits back to uploaded file (${uploaded.sourceFileName || 'Workbook'}).`
+          `Reset edits back to saved uploaded file (${uploaded.sourceFileName || 'Workbook'}).`
         );
         return;
       }
     } catch {
       // Fall through to sample reset
     }
+    workbookRef.current = INITIAL_SAMPLE_WORKBOOK;
     setWorkbook(INITIAL_SAMPLE_WORKBOOK);
     showToast('success', 'Reset workbook to initial Sohar Fleets sample data.');
   };
 
-  const handleRefreshData = () => {
+  const handleRefreshData = async () => {
     try {
-      const raw = localStorage.getItem(STORAGE_ACTIVE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as FleetWorkbookData;
-        if (parsed && Array.isArray(parsed.masterList) && Array.isArray(parsed.documents)) {
-          setWorkbook({ ...parsed });
-        }
+      const idbActive = await loadActiveWorkbookFromIDB();
+      if (idbActive && Array.isArray(idbActive.masterList) && Array.isArray(idbActive.documents)) {
+        const normalized = normalizeWorkbookDocuments(idbActive);
+        workbookRef.current = normalized;
+        setWorkbook(normalized);
       } else {
-        setWorkbook((prev) => ({ ...prev }));
+        const raw = localStorage.getItem(STORAGE_ACTIVE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as FleetWorkbookData;
+          if (parsed && Array.isArray(parsed.masterList) && Array.isArray(parsed.documents)) {
+            const normalized = normalizeWorkbookDocuments(parsed);
+            workbookRef.current = normalized;
+            setWorkbook(normalized);
+          }
+        } else {
+          setWorkbook((prev) => ({ ...prev }));
+        }
       }
     } catch {
       setWorkbook((prev) => ({ ...prev }));
     }
     setHighlightedUnitId(null);
-    showToast('success', 'Dashboard and all fleet tables refreshed.');
+    showToast('success', 'Dashboard and all saved fleet tables refreshed.');
   };
 
   const handleJumpToEditUnit = (unitId: string) => {
@@ -206,7 +527,7 @@ export default function App() {
     docType: DocumentType,
     newValue: string
   ) => {
-    setWorkbook((prev) => ({
+    applyWorkbookEdit((prev) => ({
       ...prev,
       documents: prev.documents.map((d) =>
         d.id === docId
@@ -220,7 +541,7 @@ export default function App() {
     docId: string,
     patch: Partial<DocumentRecord>
   ) => {
-    setWorkbook((prev) => ({
+    applyWorkbookEdit((prev) => ({
       ...prev,
       documents: prev.documents.map((d) =>
         d.id === docId ? { ...d, ...patch } : d
@@ -231,7 +552,7 @@ export default function App() {
   const handleAddDocumentUnit = (
     newUnit: Omit<DocumentRecord, 'id' | 'slNo'>
   ) => {
-    setWorkbook((prev) => {
+    applyWorkbookEdit((prev) => {
       const nextSl =
         prev.documents.reduce((max, d) => Math.max(max, d.slNo), 0) + 1;
       return {
@@ -254,7 +575,7 @@ export default function App() {
     pmId: string,
     patch: Partial<PMServiceRecord>
   ) => {
-    setWorkbook((prev) => ({
+    applyWorkbookEdit((prev) => ({
       ...prev,
       pmServices: prev.pmServices.map((pm) =>
         pm.id === pmId ? { ...pm, ...patch } : pm
@@ -263,7 +584,7 @@ export default function App() {
   };
 
   const handleAddPMService = (pm: Omit<PMServiceRecord, 'id' | 'slNo'>) => {
-    setWorkbook((prev) => {
+    applyWorkbookEdit((prev) => {
       const nextSl =
         prev.pmServices.reduce((max, p) => Math.max(max, p.slNo), 0) + 1;
       return {
@@ -281,7 +602,7 @@ export default function App() {
     unitId: string,
     patch: Partial<MasterUnit>
   ) => {
-    setWorkbook((prev) => ({
+    applyWorkbookEdit((prev) => ({
       ...prev,
       masterList: prev.masterList.map((m) =>
         m.id === unitId ? { ...m, ...patch } : m
@@ -290,7 +611,7 @@ export default function App() {
   };
 
   const handleAddMasterUnit = (unit: Omit<MasterUnit, 'id' | 'slNo'>) => {
-    setWorkbook((prev) => {
+    applyWorkbookEdit((prev) => {
       const nextSl =
         prev.masterList.reduce((max, m) => Math.max(max, m.slNo), 0) + 1;
       return {
@@ -305,7 +626,7 @@ export default function App() {
   };
 
   const handleAddBreakdown = (record: Omit<BreakdownRecord, 'id' | 'srNo'>) => {
-    setWorkbook((prev) => {
+    applyWorkbookEdit((prev) => {
       const nextSr =
         prev.breakdowns.reduce((max, b) => Math.max(max, b.srNo), 0) + 1;
       return {
@@ -323,7 +644,7 @@ export default function App() {
     id: string,
     patch: Partial<BreakdownRecord>
   ) => {
-    setWorkbook((prev) => ({
+    applyWorkbookEdit((prev) => ({
       ...prev,
       breakdowns: prev.breakdowns.map((b) =>
         b.id === id ? { ...b, ...patch } : b
@@ -369,6 +690,7 @@ export default function App() {
             filters={filters}
             onChange={setFilters}
             onResetFilters={() => setFilters(createDefaultFilters())}
+            branches={branches}
             vendors={vendors}
             sourceFileName={workbook.sourceFileName}
           />
@@ -430,6 +752,7 @@ export default function App() {
             onUpdateDocumentDate={handleUpdateDocumentDate}
             onUpdateDocumentRecord={handleUpdateDocumentRecord}
             onAddDocumentUnit={handleAddDocumentUnit}
+            onImportDocuments={handleImportDocuments}
           />
         )}
 
@@ -439,6 +762,7 @@ export default function App() {
             filters={filters}
             onUpdateMasterUnit={handleUpdateMasterUnit}
             onAddMasterUnit={handleAddMasterUnit}
+            onImportMasterList={handleImportMasterList}
           />
         )}
 
@@ -448,6 +772,7 @@ export default function App() {
             filters={filters}
             onUpdatePMService={handleUpdatePMService}
             onAddPMService={handleAddPMService}
+            onImportPMServices={handleImportPMServices}
           />
         )}
 

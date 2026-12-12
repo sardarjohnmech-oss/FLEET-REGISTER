@@ -6,7 +6,7 @@ import { PWAInstallButton } from './PWAInstallButton';
 interface TopNavHeaderProps {
   activeTab: ActiveTab;
   onOpenMobileMenu: () => void;
-  onImportExcel: (file: File) => void;
+  onImportExcel: (files: File[]) => void;
   onExportExcel: () => void;
   onRefresh: () => void;
   onResetData: () => void;
@@ -35,9 +35,9 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   const [isSpinning, setIsSpinning] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      onImportExcel(file);
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    if (files.length > 0) {
+      onImportExcel(files);
       e.target.value = '';
     }
   };
@@ -87,9 +87,10 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             ref={fileInputRef}
             type="file"
             accept=".xlsx,.xls,.csv"
+            multiple
             onChange={handleFileChange}
             className="hidden"
-            aria-label="Import Excel or CSV file"
+            aria-label="Import Excel or CSV files"
           />
           <button
             type="button"

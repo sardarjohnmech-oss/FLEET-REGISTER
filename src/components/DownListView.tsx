@@ -52,6 +52,7 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
             <span className="font-semibold text-slate-700 print:text-slate-900">
               {filters.documentType}
             </span>
+            {filters.branch !== 'ALL' ? ` · Branch: ${filters.branch}` : ''}
             {filters.vendor !== 'ALL' ? ` · Vendor: ${filters.vendor}` : ''}
             {filters.equipmentType !== 'ALL' ? ` · Type: ${filters.equipmentType}` : ''}
             {filters.searchQuery.trim() ? ` · Search: "${filters.searchQuery.trim()}"` : ''}
@@ -134,44 +135,26 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
 
       {/* Down List Matrix Table - Full Screen Single View */}
       <div className="bg-white border border-slate-200 rounded-lg overflow-hidden print:rounded-none print:border-slate-300">
-        <div className="overflow-x-auto lg:overflow-x-visible fleet-scroll max-h-[calc(100vh-225px)] overflow-y-auto print:max-h-none print:overflow-visible">
-          <table className="w-full lg:table-fixed text-[10px] xl:text-[11px] border-collapse">
-            <colgroup>
-              <col className="w-[2.4%]" />
-              <col className="w-[4.8%]" />
-              <col className="w-[5.2%]" />
-              <col className="w-[7.2%]" />
-              <col className="w-[10.4%]" />
-              <col className="w-[6.3%]" />
-              {DOCUMENT_TYPES.map((dt) => (
-                <col key={dt} className="w-[4.9%]" />
-              ))}
-            </colgroup>
+        <div className="overflow-x-auto fleet-scroll max-h-[calc(100vh-225px)] overflow-y-auto print:max-h-none print:overflow-visible">
+          <table className="w-max min-w-full text-[11px] border-collapse">
             <thead className="sticky top-0 z-20 bg-[#808080] text-white border-b-2 border-[#595959] print:static">
               <tr>
-                <th className="py-2 px-1 text-center font-semibold">SL#</th>
-                <th className="py-2 px-1.5 text-left font-semibold">UNIT NO</th>
-                <th className="py-2 px-1.5 text-left font-semibold">REG NO</th>
-                <th className="py-2 px-1.5 text-left font-semibold">CATEGORY</th>
-                <th className="py-2 px-1.5 text-left font-semibold">
+                <th className="py-2 px-2 text-center font-semibold whitespace-nowrap min-w-[46px]">SL#</th>
+                <th className="py-2 px-2 text-left font-semibold whitespace-nowrap min-w-[82px]">BRANCH</th>
+                <th className="py-2 px-2 text-left font-semibold whitespace-nowrap min-w-[84px]">UNIT NO</th>
+                <th className="py-2 px-2 text-left font-semibold whitespace-nowrap min-w-[88px]">REG NO</th>
+                <th className="py-2 px-2 text-left font-semibold whitespace-nowrap min-w-[140px]">CATEGORY</th>
+                <th className="py-2 px-2 text-left font-semibold whitespace-nowrap min-w-[200px]">
                   DESCRIPTION
                 </th>
-                <th className="py-2 px-1.5 text-left font-semibold">VENDOR</th>
+                <th className="py-2 px-2 text-left font-semibold whitespace-nowrap min-w-[120px]">VENDOR</th>
                 {DOCUMENT_TYPES.map((dt) => (
                   <th
                     key={dt}
-                    className="py-2 px-0.5 text-center font-semibold leading-tight break-words text-[9px] xl:text-[10px] border-l border-white/20"
+                    className="py-2 px-2 text-center font-semibold whitespace-nowrap min-w-[86px] border-l border-white/20"
                     title={dt}
                   >
-                    {dt === 'SPEEDLIMIT'
-                      ? 'SPEED LIMIT'
-                      : dt === 'CALIBRATION'
-                        ? 'CALIB.'
-                        : dt === 'CALIBRATION2'
-                          ? 'CALIB. 2'
-                          : dt === 'CIVIL DEFENCE'
-                            ? 'CIVIL DEF.'
-                            : dt}
+                    {dt}
                   </th>
                 ))}
               </tr>
@@ -180,7 +163,7 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
               {metrics.downListUnits.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={6 + DOCUMENT_TYPES.length}
+                    colSpan={7 + DOCUMENT_TYPES.length}
                     className="py-12 text-center text-sm text-slate-500"
                   >
                     No units match the selected Down List criteria ({monthHeading} ·{' '}
@@ -190,29 +173,32 @@ export const DownListView: React.FC<DownListViewProps> = ({ data, filters }) => 
               ) : (
                 metrics.downListUnits.map((u, idx) => (
                   <tr key={u.docRecord.id} className="hover:bg-slate-50">
-                    <td className="py-1.5 px-1 text-center font-mono-tabular text-slate-500">
+                    <td className="py-1.5 px-2 text-center font-mono-tabular text-slate-500 whitespace-nowrap">
                       {idx + 1}
                     </td>
-                    <td className="py-1.5 px-1.5 font-mono-tabular font-semibold text-slate-900 truncate">
+                    <td className="py-1.5 px-2 font-mono-tabular text-slate-700 whitespace-nowrap">
+                      {u.resolvedBranch}
+                    </td>
+                    <td className="py-1.5 px-2 font-mono-tabular font-semibold text-slate-900 whitespace-nowrap">
                       {u.docRecord.unitNumber}
                     </td>
-                    <td className="py-1.5 px-1.5 font-mono-tabular text-slate-700 truncate">
+                    <td className="py-1.5 px-2 font-mono-tabular text-slate-700 whitespace-nowrap">
                       {u.docRecord.regNo}
                     </td>
                     <td
-                      className="py-1.5 px-1.5 text-slate-600 truncate"
+                      className="py-1.5 px-2 text-slate-600 truncate max-w-[170px]"
                       title={u.resolvedCategory}
                     >
                       {u.resolvedCategory}
                     </td>
                     <td
-                      className="py-1.5 px-1.5 text-slate-800 truncate"
+                      className="py-1.5 px-2 text-slate-800 truncate max-w-[230px]"
                       title={u.docRecord.description}
                     >
                       {u.docRecord.description}
                     </td>
                     <td
-                      className="py-1.5 px-1.5 text-slate-700 truncate"
+                      className="py-1.5 px-2 text-slate-700 truncate max-w-[150px]"
                       title={u.resolvedVendor}
                     >
                       {u.resolvedVendor}

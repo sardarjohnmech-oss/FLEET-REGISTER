@@ -34,6 +34,7 @@ export function exportMatchingRecordsPdf(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   const filterParts = [
+    `Branch: ${filters.branch}`,
     `Period: ${periodLabel}`,
     `Status: ${filters.listStatus}`,
     `Document: ${filters.documentType}`,

@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Clock, Plus, X } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import { CheckCircle2, Clock, Plus, Upload, X } from 'lucide-react';
 import {
   FleetWorkbookData,
   GlobalFilters,
@@ -13,6 +13,7 @@ interface PMServiceViewProps {
   filters: GlobalFilters;
   onUpdatePMService: (pmId: string, patch: Partial<PMServiceRecord>) => void;
   onAddPMService: (pm: Omit<PMServiceRecord, 'id' | 'slNo'>) => void;
+  onImportPMServices: (files: File[]) => void;
 }
 
 const PM_TYPES = [
@@ -28,9 +29,11 @@ export const PMServiceView: React.FC<PMServiceViewProps> = ({
   filters,
   onUpdatePMService,
   onAddPMService,
+  onImportPMServices,
 }) => {
   const [pmFilterStatus, setPmFilterStatus] = useState<'ALL' | PMStatus>('ALL');
   const [showAddPM, setShowAddPM] = useState(false);
+  const pmImportInputRef = useRef<HTMLInputElement>(null);
 
   // Add PM Form
   const [pUnitNo, setPUnitNo] = useState('');
@@ -92,7 +95,7 @@ export const PMServiceView: React.FC<PMServiceViewProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <select
             aria-label="Filter PM Status"
             value={pmFilterStatus}
@@ -103,6 +106,30 @@ export const PMServiceView: React.FC<PMServiceViewProps> = ({
             <option value="PENDING">PENDING ({pendingPMCount})</option>
             <option value="COMPLETED">COMPLETED</option>
           </select>
+
+          <input
+            ref={pmImportInputRef}
+            type="file"
+            accept=".xlsx,.xls,.csv"
+            multiple
+            onChange={(e) => {
+              const files = e.target.files ? Array.from(e.target.files) : [];
+              if (files.length > 0) {
+                onImportPMServices(files);
+                e.target.value = '';
+              }
+            }}
+            className="hidden"
+            aria-label="Import PM Service Schedule Excel or CSV files"
+          />
+          <button
+            type="button"
+            onClick={() => pmImportInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Upload className="w-3.5 h-3.5 text-slate-700" aria-hidden="true" />
+            <span>Import PM Schedule (.xlsx/.csv)</span>
+          </button>
 
           <button
             type="button"
