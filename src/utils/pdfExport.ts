@@ -165,3 +165,220 @@ export function exportMatchingRecordsPdf(
   const fileName = `SOHAR_FLEETS_${monthName}_${filters.year}_${safeStatus}.pdf`;
   doc.save(fileName);
 }
+
+export interface PMServicePdfRow {
+  slNo: number;
+  branch: string;
+  unitNumber: string;
+  description: string;
+  equipmentStatus: string;
+  avLocation: string;
+  secondConfirmedBy: string;
+  lastPmDate: string;
+  nextPmDate: string;
+  nextPmType: string;
+  status: string;
+  remark: string;
+}
+
+export function exportPMServicePdf(
+  rows: PMServicePdfRow[],
+  summary: {
+    branchFilter: string;
+    monthFilterLabel?: string;
+    pmFilterStatus: string;
+    searchQuery: string;
+    activeHeaderFilterCount: number;
+    pendingCount: number;
+    completedCount: number;
+  }
+): void {
+  const doc = new jsPDF({
+    orientation: 'landscape',
+    unit: 'mm',
+    format: 'a4',
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+
+  // Chrome Gold (#FFC000) Header Band
+  doc.setFillColor(255, 192, 0);
+  doc.rect(0, 0, pageWidth, 21.5, 'F');
+  doc.setFillColor(179, 134, 0);
+  doc.rect(0, 21.5, pageWidth, 1, 'F');
+
+  doc.setTextColor(15, 23, 42);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13);
+  doc.text('FLEET REGISTER — PM Service Schedule', 12, 10);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  const filterParts = [
+    `Branch: ${summary.branchFilter}`,
+    ...(summary.monthFilterLabel ? [summary.monthFilterLabel] : []),
+    `PM Status: ${summary.pmFilterStatus}`,
+    `Pending: ${summary.pendingCount}`,
+    `Completed: ${summary.completedCount}`,
+  ];
+  if (summary.activeHeaderFilterCount > 0) {
+    filterParts.push(`Column Filters: ${summary.activeHeaderFilterCount} active`);
+  }
+  if (summary.searchQuery.trim()) {
+    filterParts.push(`Search: "${summary.searchQuery.trim()}"`);
+  }
+  doc.text(filterParts.join('  |  '), 12, 16.5);
+
+  const generatedStamp = `Records: ${rows.length}  |  Printed: ${formatCompactDate(
+    new Date().toISOString().slice(0, 10)
+  )}`;
+  doc.text(generatedStamp, pageWidth - 12, 10, { align: 'right' });
+
+  const bodyRows = rows.map((r) => [
+    String(r.slNo),
+    r.branch,
+    r.unitNumber,
+    r.description || '—',
+    r.equipmentStatus,
+    r.avLocation || '—',
+    r.secondConfirmedBy || '—',
+    r.lastPmDate ? formatCompactDate(r.lastPmDate) : '—',
+    r.nextPmDate ? formatCompactDate(r.nextPmDate) : '—',
+    r.nextPmType === 'STA REQUIRED_4TH' ? 'STA REQUIRED' : r.nextPmType || '—',
+    r.status,
+    r.remark || '',
+  ]);
+
+  autoTable(doc, {
+    startY: 26,
+    margin: { left: 12, right: 12, bottom: 14 },
+    head: [
+      [
+        'Sl.',
+        'BRANCH',
+        'Fleet No',
+        'Description',
+        'Status',
+        'AV Loc',
+        '2nd Conf.',
+        'Last PM Date',
+        'Next PM Date',
+        'PM Type',
+        'PM Status',
+        'Remark',
+      ],
+    ],
+    body:
+      bodyRows.length > 0
+        ? bodyRows
+        : [
+            [
+              {
+                content: 'No PM service records match the selected filters.',
+                colSpan: 12,
+                styles: { halign: 'center', textColor: [100, 116, 139] },
+              },
+            ],
+          ],
+    theme: 'grid',
+    styles: {
+      font: 'helvetica',
+      fontSize: 7.5,
+      cellPadding: 1.8,
+      textColor: [15, 23, 42],
+      lineColor: [226, 232, 240],
+      lineWidth: 0.2,
+      overflow: 'linebreak',
+    },
+    headStyles: {
+      fillColor: [255, 192, 0],
+      textColor: [15, 23, 42],
+      fontStyle: 'bold',
+      fontSize: 7.5,
+      halign: 'left',
+    },
+    alternateRowStyles: {
+      fillColor: [248, 250, 252],
+    },
+    columnStyles: {
+      0: { cellWidth: 10, halign: 'center' },
+      1: { cellWidth: 18, halign: 'center' },
+      2: { cellWidth: 19, fontStyle: 'bold' },
+      3: { cellWidth: 44 },
+      4: { cellWidth: 17, halign: 'center', fontStyle: 'bold' },
+      5: { cellWidth: 18 },
+      6: { cellWidth: 23 },
+      7: { cellWidth: 23, halign: 'center' },
+      8: { cellWidth: 23, halign: 'center' },
+      9: { cellWidth: 27, fontStyle: 'bold' },
+      10: { cellWidth: 22, halign: 'center', fontStyle: 'bold' },
+      11: { cellWidth: 29 },
+    },
+    didParseCell(data) {
+      if (data.section !== 'body' || rows.length === 0) return;
+      const src = rows[data.row.index];
+      if (!src) return;
+
+      if (data.column.index === 4) {
+        const val = String(data.cell.raw || '');
+        if (val === 'BD') {
+          data.cell.styles.textColor = [220, 38, 38];
+          data.cell.styles.fillColor = [254, 242, 242];
+        } else if (val === 'Stand By') {
+          data.cell.styles.textColor = [217, 119, 6];
+          data.cell.styles.fillColor = [255, 251, 235];
+        } else {
+          data.cell.styles.textColor = [22, 163, 74];
+          data.cell.styles.fillColor = [240, 253, 244];
+        }
+      } else if (data.column.index === 8) {
+        if (src.status === 'PENDING' && src.nextPmDate) {
+          data.cell.styles.textColor = [220, 38, 38];
+          data.cell.styles.fillColor = [254, 242, 242];
+          data.cell.styles.fontStyle = 'bold';
+        }
+      } else if (data.column.index === 9) {
+        if (src.nextPmType === 'STA REQUIRED_4TH') {
+          data.cell.styles.textColor = [15, 23, 42];
+          data.cell.styles.fillColor = [245, 230, 163];
+        } else if (src.nextPmType === 'STB+ REQUIRED') {
+          data.cell.styles.textColor = [153, 27, 27];
+          data.cell.styles.fillColor = [253, 226, 226];
+        } else {
+          data.cell.styles.fontStyle = 'normal';
+        }
+      } else if (data.column.index === 10) {
+        if (src.status === 'COMPLETED') {
+          data.cell.styles.textColor = [22, 163, 74];
+          data.cell.styles.fillColor = [240, 253, 244];
+        } else {
+          data.cell.styles.textColor = [220, 38, 38];
+          data.cell.styles.fillColor = [254, 242, 242];
+        }
+      }
+    },
+    didDrawPage(data) {
+      const pageCount = doc.getNumberOfPages();
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(
+        `SOHAR FLEETS · PM Service Schedule · Branch: ${summary.branchFilter}${
+          summary.monthFilterLabel ? ` · ${summary.monthFilterLabel}` : ''
+        } · Filter: ${summary.pmFilterStatus}`,
+        12,
+        pageHeight - 6
+      );
+      doc.text(
+        `Page ${data.pageNumber} of ${pageCount}`,
+        pageWidth - 12,
+        pageHeight - 6,
+        { align: 'right' }
+      );
+    },
+  });
+
+  const safeBranch = summary.branchFilter.replace(/[^a-zA-Z0-9]+/g, '_');
+  const safeStatus = summary.pmFilterStatus.replace(/[^a-zA-Z0-9]+/g, '_');
+  doc.save(`SOHAR_FLEETS_PM_SERVICE_${safeBranch}_${safeStatus}.pdf`);
+}

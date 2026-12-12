@@ -24,13 +24,18 @@ import {
   getUniqueBranches,
   getUniqueEquipmentTypes,
   getUniqueVendors,
+  normalizeEquipmentStatus,
 } from './utils/fleetEngine';
 import {
+  mapDocumentItemsToMasterItems,
+  mapMasterItemsToDocumentItems,
   mergeDocumentItems,
   mergeMasterListItems,
   mergePMServiceItems,
   mergeWorkbookPayload,
+  syncSTSFleetsToPMServices,
 } from './utils/fleetMerge';
+import { addMonthsISODate } from './utils/dateUtils';
 import {
   loadActiveWorkbookFromIDB,
   loadUploadedSnapshotFromIDB,
@@ -77,8 +82,22 @@ function normalizeWorkbookDocuments(parsed: FleetWorkbookData): FleetWorkbookDat
     SPEEDLIMIT: 'SPEED LIMITER',
     'CIVIL DEFENCE': 'Civil Defance',
   };
-  return {
+  return syncSTSFleetsToPMServices({
     ...parsed,
+    masterList: parsed.masterList.map((m) => ({
+      ...m,
+      equipmentStatus: normalizeEquipmentStatus(m.equipmentStatus),
+    })),
+    pmServices: (parsed.pmServices || []).map((pm) => {
+      const nextPmDate =
+        pm.nextPmDate ||
+        (pm.lastPmDate ? addMonthsISODate(pm.lastPmDate, 4) : '');
+      return {
+        ...pm,
+        equipmentStatus: normalizeEquipmentStatus(pm.equipmentStatus),
+        nextPmDate,
+      };
+    }),
     documents: parsed.documents.map((doc) => {
       const legacy = doc as DocumentRecord & {
         extraDocs?: Record<string, string>;
@@ -107,7 +126,7 @@ function normalizeWorkbookDocuments(parsed: FleetWorkbookData): FleetWorkbookDat
         docs: nextDocs,
       };
     }),
-  };
+  }).workbook;
 }
 
 function loadInitialWorkbook(): FleetWorkbookData {
@@ -126,7 +145,7 @@ function loadInitialWorkbook(): FleetWorkbookData {
   } catch {
     // Fallback to sample workbook
   }
-  return INITIAL_SAMPLE_WORKBOOK;
+  return syncSTSFleetsToPMServices(INITIAL_SAMPLE_WORKBOOK).workbook;
 }
 
 function hasSavedUploadSnapshot(): boolean {
@@ -311,8 +330,10 @@ export default function App() {
   const handleImportDocuments = async (files: File[]) => {
     try {
       let currentDocs = workbookRef.current.documents;
+      let currentMaster = workbookRef.current.masterList;
       let totalAdded = 0;
       let totalUpdated = 0;
+      let masterSynced = 0;
       let importedCount = 0;
       let lastFileName = workbookRef.current.sourceFileName;
 
@@ -322,10 +343,18 @@ export default function App() {
         if (items.length === 0) continue;
         importedCount++;
         lastFileName = file.name;
-        const merged = mergeDocumentItems(currentDocs, items);
-        currentDocs = merged.records;
-        totalAdded += merged.stats.added;
-        totalUpdated += merged.stats.updated;
+
+        const mergedDocs = mergeDocumentItems(currentDocs, items);
+        currentDocs = mergedDocs.records;
+        totalAdded += mergedDocs.stats.added;
+        totalUpdated += mergedDocs.stats.updated;
+
+        const syncedMaster = mergeMasterListItems(
+          currentMaster,
+          mapDocumentItemsToMasterItems(items)
+        );
+        currentMaster = syncedMaster.records;
+        masterSynced += syncedMaster.stats.added + syncedMaster.stats.updated;
       }
 
       if (importedCount === 0) {
@@ -336,19 +365,20 @@ export default function App() {
         return;
       }
 
-      const nextWorkbook: FleetWorkbookData = {
+      const nextWorkbook = syncSTSFleetsToPMServices({
         ...workbookRef.current,
         documents: currentDocs,
+        masterList: currentMaster,
         sourceFileName: lastFileName,
         lastImportedAt: new Date().toISOString(),
-      };
+      }).workbook;
       await persistWorkbookAndSnapshot(nextWorkbook);
       setHighlightedUnitId(null);
       const fileLabel =
         files.length === 1 ? `"${files[0].name}"` : `${importedCount} files`;
       showToast(
         'success',
-        `Saved Document Register from ${fileLabel}: +${totalAdded} new added, ${totalUpdated} existing fleets matched & updated.`
+        `Saved Document Register from ${fileLabel}: +${totalAdded} new added, ${totalUpdated} updated (${masterSynced} synced to Master Fleet List; STS fleets saved to PM Service).`
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to parse Document Register file.';
@@ -359,8 +389,10 @@ export default function App() {
   const handleImportMasterList = async (files: File[]) => {
     try {
       let currentMaster = workbookRef.current.masterList;
+      let currentDocs = workbookRef.current.documents;
       let totalAdded = 0;
       let totalUpdated = 0;
+      let docsSynced = 0;
       let importedCount = 0;
       let lastFileName = workbookRef.current.sourceFileName;
 
@@ -370,10 +402,18 @@ export default function App() {
         if (items.length === 0) continue;
         importedCount++;
         lastFileName = file.name;
-        const merged = mergeMasterListItems(currentMaster, items);
-        currentMaster = merged.records;
-        totalAdded += merged.stats.added;
-        totalUpdated += merged.stats.updated;
+
+        const mergedMaster = mergeMasterListItems(currentMaster, items);
+        currentMaster = mergedMaster.records;
+        totalAdded += mergedMaster.stats.added;
+        totalUpdated += mergedMaster.stats.updated;
+
+        const syncedDocs = mergeDocumentItems(
+          currentDocs,
+          mapMasterItemsToDocumentItems(items)
+        );
+        currentDocs = syncedDocs.records;
+        docsSynced += syncedDocs.stats.added + syncedDocs.stats.updated;
       }
 
       if (importedCount === 0) {
@@ -384,18 +424,19 @@ export default function App() {
         return;
       }
 
-      const nextWorkbook: FleetWorkbookData = {
+      const nextWorkbook = syncSTSFleetsToPMServices({
         ...workbookRef.current,
         masterList: currentMaster,
+        documents: currentDocs,
         sourceFileName: lastFileName,
         lastImportedAt: new Date().toISOString(),
-      };
+      }).workbook;
       await persistWorkbookAndSnapshot(nextWorkbook);
       const fileLabel =
         files.length === 1 ? `"${files[0].name}"` : `${importedCount} files`;
       showToast(
         'success',
-        `Saved Master Fleet List from ${fileLabel}: +${totalAdded} new added, ${totalUpdated} existing units matched & updated.`
+        `Saved Master Fleet List from ${fileLabel}: +${totalAdded} new added, ${totalUpdated} updated (${docsSynced} synced to Document Register; STS fleets saved to PM Service).`
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to parse Master Fleet file.';
@@ -489,8 +530,9 @@ export default function App() {
     } catch {
       // Fall through to sample reset
     }
-    workbookRef.current = INITIAL_SAMPLE_WORKBOOK;
-    setWorkbook(INITIAL_SAMPLE_WORKBOOK);
+    const resetSample = syncSTSFleetsToPMServices(INITIAL_SAMPLE_WORKBOOK).workbook;
+    workbookRef.current = resetSample;
+    setWorkbook(resetSample);
     showToast('success', 'Reset workbook to initial Sohar Fleets sample data.');
   };
 
@@ -546,12 +588,14 @@ export default function App() {
     docId: string,
     patch: Partial<DocumentRecord>
   ) => {
-    applyWorkbookEdit((prev) => ({
-      ...prev,
-      documents: prev.documents.map((d) =>
-        d.id === docId ? { ...d, ...patch } : d
-      ),
-    }));
+    applyWorkbookEdit((prev) =>
+      syncSTSFleetsToPMServices({
+        ...prev,
+        documents: prev.documents.map((d) =>
+          d.id === docId ? { ...d, ...patch } : d
+        ),
+      }).workbook
+    );
   };
 
   const handleAddDocumentUnit = (
@@ -566,10 +610,10 @@ export default function App() {
         },
         ...prev.documents,
       ].map((d, idx) => ({ ...d, slNo: idx + 1 }));
-      return {
+      return syncSTSFleetsToPMServices({
         ...prev,
         documents: updatedDocs,
-      };
+      }).workbook;
     });
     showToast('success', `Added ${newUnit.unitNumber !== 'NIL' ? newUnit.unitNumber : newUnit.regNo} to Document Register.`);
   };
@@ -599,12 +643,27 @@ export default function App() {
     pmId: string,
     patch: Partial<PMServiceRecord>
   ) => {
-    applyWorkbookEdit((prev) => ({
-      ...prev,
-      pmServices: prev.pmServices.map((pm) =>
+    applyWorkbookEdit((prev) => {
+      const targetPm = prev.pmServices.find((p) => p.id === pmId);
+      const nextPmServices = prev.pmServices.map((pm) =>
         pm.id === pmId ? { ...pm, ...patch } : pm
-      ),
-    }));
+      );
+      let nextMasterList = prev.masterList;
+      if (targetPm && patch.equipmentStatus !== undefined) {
+        const key = targetPm.unitNumber.trim().toUpperCase();
+        nextMasterList = prev.masterList.map((m) => {
+          const mUnit = (m.fleetNo || m.unitNumber || '').trim().toUpperCase();
+          return mUnit === key || m.unitNumber.trim().toUpperCase() === key
+            ? { ...m, equipmentStatus: patch.equipmentStatus! }
+            : m;
+        });
+      }
+      return {
+        ...prev,
+        pmServices: nextPmServices,
+        masterList: nextMasterList,
+      };
+    });
   };
 
   const handleAddPMService = (pm: Omit<PMServiceRecord, 'id' | 'slNo'>) => {
@@ -626,27 +685,45 @@ export default function App() {
     unitId: string,
     patch: Partial<MasterUnit>
   ) => {
-    applyWorkbookEdit((prev) => ({
-      ...prev,
-      masterList: prev.masterList.map((m) =>
-        m.id === unitId ? { ...m, ...patch } : m
-      ),
-    }));
+    applyWorkbookEdit((prev) =>
+      syncSTSFleetsToPMServices({
+        ...prev,
+        masterList: prev.masterList.map((m) =>
+          m.id === unitId ? { ...m, ...patch } : m
+        ),
+      }).workbook
+    );
   };
 
   const handleAddMasterUnit = (unit: Omit<MasterUnit, 'id' | 'slNo'>) => {
     applyWorkbookEdit((prev) => {
-      const nextSl =
-        prev.masterList.reduce((max, m) => Math.max(max, m.slNo), 0) + 1;
-      return {
+      const updated = [
+        { ...unit, id: `ml-${Date.now()}`, slNo: 1 },
+        ...prev.masterList,
+      ].map((m, idx) => ({ ...m, slNo: idx + 1 }));
+      return syncSTSFleetsToPMServices({
         ...prev,
-        masterList: [
-          { ...unit, id: `ml-${Date.now()}`, slNo: nextSl },
-          ...prev.masterList,
-        ],
-      };
+        masterList: updated,
+      }).workbook;
     });
     showToast('success', `Added ${unit.unitNumber} to Master Fleet List.`);
+  };
+
+  const handleDeleteMasterUnits = (unitIds: string[]) => {
+    if (unitIds.length === 0) return;
+    const idSet = new Set(unitIds);
+    applyWorkbookEdit((prev) => ({
+      ...prev,
+      masterList: prev.masterList
+        .filter((m) => !idSet.has(m.id))
+        .map((m, idx) => ({ ...m, slNo: idx + 1 })),
+    }));
+    showToast(
+      'success',
+      unitIds.length === 1
+        ? 'Deleted 1 unit row from Master Fleet List.'
+        : `Deleted ${unitIds.length} selected unit rows from Master Fleet List.`
+    );
   };
 
   const handleAddBreakdown = (record: Omit<BreakdownRecord, 'id' | 'srNo'>) => {
@@ -788,6 +865,7 @@ export default function App() {
             filters={filters}
             onUpdateMasterUnit={handleUpdateMasterUnit}
             onAddMasterUnit={handleAddMasterUnit}
+            onDeleteMasterUnits={handleDeleteMasterUnits}
             onImportMasterList={handleImportMasterList}
           />
         )}

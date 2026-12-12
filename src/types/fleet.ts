@@ -59,6 +59,7 @@ export interface MasterUnit {
   id: string;
   slNo: number;
   company: string;
+  fleetNo?: string;
   unitNumber: string;
   regNo: string;
   serialNumber: string;
@@ -97,6 +98,7 @@ export interface DocumentRecord {
 export interface PMServiceRecord {
   id: string;
   slNo: number;
+  branch?: string;
   unitNumber: string;
   description: string;
   equipmentStatus: string;

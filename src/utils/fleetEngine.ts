@@ -75,6 +75,44 @@ export function normalizeEquipmentType(
   return 'HIRE';
 }
 
+export function isSTSFleet(
+  company: string | undefined | null,
+  typeOrHireSub: string | undefined | null
+): boolean {
+  const t = (typeOrHireSub || '').trim().toUpperCase();
+  const c = (company || '').trim().toUpperCase();
+  if (t === 'STS') return true;
+  if (
+    t === 'HIRE' ||
+    t === 'SUB-CONT' ||
+    t === 'SUB CONT' ||
+    t === 'SUBCONT' ||
+    t.includes('SUB-CONT') ||
+    t.includes('HIRE')
+  ) {
+    return false;
+  }
+  return c === 'STS';
+}
+
+export function normalizeEquipmentStatus(
+  raw: string | undefined | null
+): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return 'AV';
+  const upper = trimmed.toUpperCase();
+  if (
+    upper === 'DS' ||
+    upper === 'STAND BY' ||
+    upper === 'STANDBY' ||
+    upper === 'STAND-BY'
+  ) {
+    return 'Stand By';
+  }
+  if (upper === 'AV' || upper === 'BD') return upper;
+  return trimmed;
+}
+
 export function inferCategory(unitNumber: string, description: string): FleetCategory {
   const unit = (unitNumber || '').trim().toUpperCase();
   const desc = (description || '').trim().toUpperCase();

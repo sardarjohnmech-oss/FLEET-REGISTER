@@ -654,7 +654,7 @@ const SAMPLE_MASTER_LIST: MasterUnit[] = [
     description: '3 TON DUTRO XZU 720L D/C- HIAB',
     category: 'LIGHT VEHICLE',
     equipmentType: 'P&E',
-    equipmentStatus: 'DS',
+    equipmentStatus: 'Stand By',
     branchPlant: 'PLS00015',
     businessUnit: 'SOHAR OPS',
     location: 'SALALAH',

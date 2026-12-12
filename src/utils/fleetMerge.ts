@@ -7,6 +7,13 @@ import {
   MasterUnit,
   PMServiceRecord,
 } from '../types/fleet';
+import {
+  createEmptyDocsMap,
+  inferCategory,
+  isSTSFleet,
+  normalizeCategory,
+  normalizeEquipmentType,
+} from './fleetEngine';
 
 export interface ImportMergeItem<T> {
   record: T;
@@ -56,14 +63,19 @@ export function mergeMasterListItems(
   let updated = 0;
 
   for (const { record: inc, providedFields } of incoming) {
+    const incFleetNo = norm(inc.fleetNo);
     const incUnit = norm(inc.unitNumber);
     const incReg = norm(inc.regNo);
     const incSerial = norm(inc.serialNumber);
 
     let matchIdx = -1;
-    if (isMeaningfulId(incUnit)) {
+    const targetFleetId = isMeaningfulId(incUnit) ? incUnit : incFleetNo;
+    if (isMeaningfulId(targetFleetId)) {
       matchIdx = result.findIndex((ex) => {
-        if (norm(ex.unitNumber) !== incUnit) return false;
+        const matchesUnitOrFleet =
+          norm(ex.unitNumber) === targetFleetId ||
+          (isMeaningfulId(ex.fleetNo) && norm(ex.fleetNo) === targetFleetId);
+        if (!matchesUnitOrFleet) return false;
         const exReg = norm(ex.regNo);
         // If both have distinct valid registration numbers, treat as distinct vehicles
         if (isMeaningfulId(exReg) && isMeaningfulId(incReg) && exReg !== incReg) {
@@ -88,6 +100,7 @@ export function mergeMasterListItems(
       result[matchIdx] = {
         ...ex,
         company: providedFields.has('company') ? inc.company : ex.company,
+        fleetNo: providedFields.has('fleetNo') ? inc.fleetNo : ex.fleetNo,
         unitNumber:
           providedFields.has('unitNumber') && isMeaningfulId(inc.unitNumber)
             ? inc.unitNumber
@@ -157,13 +170,8 @@ export function mergeDocumentItems(
   for (const { record: inc, providedFields } of incoming) {
     const incReg = norm(inc.regNo);
     const incUnit = norm(inc.unitNumber);
-    const incModel = norm(inc.model);
     const incDesc = norm(inc.description);
     const incBranch = norm(inc.branch || 'PLS00015');
-    const unitIsOnlyModel =
-      !providedFields.has('explicitUnitNumber') &&
-      Boolean(incModel) &&
-      incUnit === incModel;
 
     let matchIdx = -1;
 
@@ -174,7 +182,7 @@ export function mergeDocumentItems(
       );
     }
 
-    // 2. Match by meaningful Unit Number (if not conflicting on REG NO)
+    // 2. Match by meaningful Unit Number / Fleet No (if not conflicting on REG NO)
     if (matchIdx === -1 && isMeaningfulId(incUnit)) {
       matchIdx = result.findIndex((ex) => {
         const exReg = norm(ex.regNo);
@@ -182,22 +190,7 @@ export function mergeDocumentItems(
           return false;
         }
         const exUnit = norm(ex.unitNumber);
-        const exModel = norm(ex.model);
-
-        if (unitIsOnlyModel) {
-          // When sheet only has MODEL (not UNIT NO), avoid merging distinct units of same generic model
-          const unitOrModelMatch = exUnit === incModel || (Boolean(exModel) && exModel === incModel);
-          if (!unitOrModelMatch) return false;
-          // If both lack regNo, require matching description and branch so distinct assets don't collide
-          if (!isMeaningfulId(exReg) && !isMeaningfulId(incReg)) {
-            const sameDesc = !incDesc || !norm(ex.description) || norm(ex.description) === incDesc;
-            const sameBranch = norm(ex.branch || 'PLS00015') === incBranch;
-            return sameDesc && sameBranch;
-          }
-          return true;
-        }
-
-        return exUnit === incUnit || (Boolean(exModel) && exModel === incUnit);
+        return exUnit === incUnit;
       });
     }
 
@@ -294,6 +287,7 @@ export function mergePMServiceItems(
       const ex = result[matchIdx];
       result[matchIdx] = {
         ...ex,
+        branch: providedFields.has('branch') ? inc.branch : ex.branch,
         description: providedFields.has('description')
           ? inc.description
           : ex.description,
@@ -415,17 +409,161 @@ export function mergeBreakdownItems(
   return { records: result, stats: { added, updated } };
 }
 
+export function mapDocumentItemsToMasterItems(
+  docItems: ImportMergeItem<DocumentRecord>[]
+): ImportMergeItem<MasterUnit>[] {
+  return docItems.map(({ record: doc, providedFields }, idx) => {
+    const provided = new Set<string>();
+    const hasBranch = providedFields.has('branch') && Boolean(doc.branch?.trim());
+    const hasUnit =
+      providedFields.has('explicitUnitNumber') && isMeaningfulId(doc.unitNumber);
+    const hasReg = providedFields.has('regNo') && isMeaningfulId(doc.regNo);
+    const hasVendor = providedFields.has('company') && Boolean(doc.company?.trim());
+    const hasDesc = providedFields.has('description') && Boolean(doc.description?.trim());
+    const hasCat = providedFields.has('category') && Boolean(doc.category?.trim());
+    const hasHire = providedFields.has('hireSub') && Boolean(doc.hireSub?.trim());
+
+    if (hasBranch) provided.add('branchPlant');
+    if (hasUnit) {
+      provided.add('fleetNo');
+      provided.add('unitNumber');
+    }
+    if (hasReg) provided.add('regNo');
+    if (hasVendor) provided.add('company');
+    if (hasDesc) provided.add('description');
+    if (hasCat) provided.add('category');
+    if (hasHire) provided.add('equipmentType');
+
+    const unitNum = isMeaningfulId(doc.unitNumber) ? doc.unitNumber : 'NIL';
+    const company = doc.company || 'STS';
+
+    return {
+      record: {
+        id: `ml-sync-${Date.now()}-${idx}-${unitNum || doc.regNo}`,
+        slNo: doc.slNo || idx + 1,
+        company,
+        fleetNo: isMeaningfulId(unitNum) ? unitNum : undefined,
+        unitNumber: unitNum,
+        regNo: doc.regNo || 'NIL',
+        serialNumber: '',
+        description: doc.description || '',
+        category:
+          normalizeCategory(doc.category) ||
+          inferCategory(unitNum, doc.description || ''),
+        equipmentType: normalizeEquipmentType(doc.hireSub, company),
+        equipmentStatus: 'AV',
+        branchPlant: doc.branch || 'PLS00015',
+        businessUnit: 'SOHAR OPS',
+        location: 'SOHAR',
+        project: '',
+        avLocation: 'SOHAR',
+        firstConfirmedBy: '',
+        secondConfirmedBy: '',
+        remark: '',
+      },
+      providedFields: provided,
+    };
+  });
+}
+
+export function mapMasterItemsToDocumentItems(
+  masterItems: ImportMergeItem<MasterUnit>[]
+): ImportMergeItem<DocumentRecord>[] {
+  return masterItems.map(({ record: m, providedFields }, idx) => {
+    const provided = new Set<string>();
+    const effectiveFleet = isMeaningfulId(m.fleetNo)
+      ? m.fleetNo!.trim().toUpperCase()
+      : m.unitNumber;
+
+    const hasBranch =
+      providedFields.has('branchPlant') && Boolean(m.branchPlant?.trim());
+    const hasFleet =
+      (providedFields.has('fleetNo') || providedFields.has('unitNumber')) &&
+      isMeaningfulId(effectiveFleet);
+    const hasReg = providedFields.has('regNo') && isMeaningfulId(m.regNo);
+    const hasType =
+      providedFields.has('equipmentType') && Boolean(m.equipmentType?.trim());
+    const hasVendor = providedFields.has('company') && Boolean(m.company?.trim());
+    const hasDesc =
+      providedFields.has('description') && Boolean(m.description?.trim());
+    const hasCat = providedFields.has('category') && Boolean(m.category?.trim());
+
+    if (hasBranch) provided.add('branch');
+    if (hasFleet) provided.add('explicitUnitNumber');
+    if (hasReg) provided.add('regNo');
+    if (hasType) provided.add('hireSub');
+    if (hasVendor) provided.add('company');
+    if (hasDesc) provided.add('description');
+    if (hasCat) provided.add('category');
+
+    return {
+      record: {
+        id: `doc-sync-${Date.now()}-${idx}-${effectiveFleet || m.regNo}`,
+        slNo: m.slNo || idx + 1,
+        branch: m.branchPlant || 'PLS00015',
+        company: m.company || 'STS',
+        unitNumber: isMeaningfulId(effectiveFleet) ? effectiveFleet : 'NIL',
+        regNo: m.regNo || 'NIL',
+        description: m.description || '',
+        hireSub: m.equipmentType || undefined,
+        category: m.category || undefined,
+        docs: createEmptyDocsMap(),
+      },
+      providedFields: provided,
+    };
+  });
+}
+
 export function mergeWorkbookPayload(
   existing: FleetWorkbookData,
   payload: WorkbookMergePayload
 ): WorkbookMergeSummary {
-  const masterRes = payload.masterList
-    ? mergeMasterListItems(existing.masterList, payload.masterList)
-    : { records: existing.masterList, stats: { added: 0, updated: 0 } };
+  // Cross-sync matched columns bidirectionally so explicit sheet data takes precedence over derived cross-sync
+  let nextMaster = existing.masterList;
+  let masterStats: TableMergeStats = { added: 0, updated: 0 };
 
-  const docRes = payload.documents
-    ? mergeDocumentItems(existing.documents, payload.documents)
-    : { records: existing.documents, stats: { added: 0, updated: 0 } };
+  if (payload.documents && payload.documents.length > 0) {
+    const syncedFromDocs = mergeMasterListItems(
+      nextMaster,
+      mapDocumentItemsToMasterItems(payload.documents)
+    );
+    nextMaster = syncedFromDocs.records;
+    masterStats = {
+      added: masterStats.added + syncedFromDocs.stats.added,
+      updated: masterStats.updated + syncedFromDocs.stats.updated,
+    };
+  }
+  if (payload.masterList && payload.masterList.length > 0) {
+    const explicitMaster = mergeMasterListItems(nextMaster, payload.masterList);
+    nextMaster = explicitMaster.records;
+    masterStats = {
+      added: masterStats.added + explicitMaster.stats.added,
+      updated: masterStats.updated + explicitMaster.stats.updated,
+    };
+  }
+
+  let nextDocs = existing.documents;
+  let docStats: TableMergeStats = { added: 0, updated: 0 };
+
+  if (payload.masterList && payload.masterList.length > 0) {
+    const syncedFromMaster = mergeDocumentItems(
+      nextDocs,
+      mapMasterItemsToDocumentItems(payload.masterList)
+    );
+    nextDocs = syncedFromMaster.records;
+    docStats = {
+      added: docStats.added + syncedFromMaster.stats.added,
+      updated: docStats.updated + syncedFromMaster.stats.updated,
+    };
+  }
+  if (payload.documents && payload.documents.length > 0) {
+    const explicitDocs = mergeDocumentItems(nextDocs, payload.documents);
+    nextDocs = explicitDocs.records;
+    docStats = {
+      added: docStats.added + explicitDocs.stats.added,
+      updated: docStats.updated + explicitDocs.stats.updated,
+    };
+  }
 
   const pmRes = payload.pmServices
     ? mergePMServiceItems(existing.pmServices, payload.pmServices)
@@ -435,29 +573,133 @@ export function mergeWorkbookPayload(
     ? mergeBreakdownItems(existing.breakdowns, payload.breakdowns)
     : { records: existing.breakdowns, stats: { added: 0, updated: 0 } };
 
+  const baseWorkbook: FleetWorkbookData = {
+    masterList: nextMaster,
+    documents: nextDocs,
+    pmServices: pmRes.records,
+    breakdowns: bdRes.records,
+    listsSheet: payload.listsSheet || existing.listsSheet,
+    sourceFileName: payload.sourceFileName || existing.sourceFileName,
+    lastImportedAt: new Date().toISOString(),
+  };
+
+  const stsSync = syncSTSFleetsToPMServices(baseWorkbook);
+  const pmAddedTotal = pmRes.stats.added + stsSync.added;
+  const pmUpdatedTotal = pmRes.stats.updated + stsSync.updated;
+
   return {
-    workbook: {
-      masterList: masterRes.records,
-      documents: docRes.records,
-      pmServices: pmRes.records,
-      breakdowns: bdRes.records,
-      listsSheet: payload.listsSheet || existing.listsSheet,
-      sourceFileName: payload.sourceFileName || existing.sourceFileName,
-      lastImportedAt: new Date().toISOString(),
-    },
-    master: masterRes.stats,
-    documents: docRes.stats,
-    pmServices: pmRes.stats,
+    workbook: stsSync.workbook,
+    master: masterStats,
+    documents: docStats,
+    pmServices: { added: pmAddedTotal, updated: pmUpdatedTotal },
     breakdowns: bdRes.stats,
     totalAdded:
-      masterRes.stats.added +
-      docRes.stats.added +
-      pmRes.stats.added +
+      masterStats.added +
+      docStats.added +
+      pmAddedTotal +
       bdRes.stats.added,
     totalUpdated:
-      masterRes.stats.updated +
-      docRes.stats.updated +
-      pmRes.stats.updated +
+      masterStats.updated +
+      docStats.updated +
+      pmUpdatedTotal +
       bdRes.stats.updated,
+  };
+}
+
+export function syncSTSFleetsToPMServices(
+  workbook: FleetWorkbookData
+): { workbook: FleetWorkbookData; added: number; updated: number } {
+  const pmItems: ImportMergeItem<PMServiceRecord>[] = [];
+  const seenUnits = new Set<string>();
+
+  // 1. Collect STS fleets from Master Fleet List first (carries Status, AV Loc, 2nd Conf.)
+  for (const m of workbook.masterList) {
+    if (!isSTSFleet(m.company, m.equipmentType)) continue;
+    const rawUnit = isMeaningfulId(m.fleetNo) ? m.fleetNo! : m.unitNumber;
+    const unitNumber = isMeaningfulId(rawUnit)
+      ? rawUnit.trim().toUpperCase()
+      : isMeaningfulId(m.regNo)
+        ? m.regNo.trim().toUpperCase()
+        : '';
+    if (!unitNumber || seenUnits.has(unitNumber)) continue;
+    seenUnits.add(unitNumber);
+
+    const provided = new Set<string>();
+    if (m.branchPlant?.trim()) provided.add('branch');
+    if (m.description?.trim()) provided.add('description');
+    if (m.equipmentStatus?.trim()) provided.add('equipmentStatus');
+    if (m.avLocation?.trim()) provided.add('avLocation');
+    if (m.secondConfirmedBy?.trim()) provided.add('secondConfirmedBy');
+
+    pmItems.push({
+      record: {
+        id: `pm-sts-${Date.now()}-${pmItems.length}-${unitNumber}`,
+        slNo: pmItems.length + 1,
+        branch: m.branchPlant || 'PLS00015',
+        unitNumber,
+        description: m.description || '',
+        equipmentStatus: m.equipmentStatus || 'AV',
+        avLocation: m.avLocation || 'SOHAR',
+        secondConfirmedBy: m.secondConfirmedBy || '',
+        lastPmDate: '',
+        nextPmDate: '',
+        nextPmType: 'STA REQUIRED',
+        status: 'PENDING',
+        remark: '',
+      },
+      providedFields: provided,
+    });
+  }
+
+  // 2. Collect any additional STS fleets from Document Register Editor (DOCUMENTS)
+  for (const d of workbook.documents) {
+    if (!isSTSFleet(d.company, d.hireSub)) continue;
+    const unitNumber = isMeaningfulId(d.unitNumber)
+      ? d.unitNumber.trim().toUpperCase()
+      : isMeaningfulId(d.regNo)
+        ? d.regNo.trim().toUpperCase()
+        : '';
+    if (!unitNumber || seenUnits.has(unitNumber)) continue;
+    seenUnits.add(unitNumber);
+
+    const provided = new Set<string>();
+    if (d.branch?.trim()) provided.add('branch');
+    if (d.description?.trim()) provided.add('description');
+
+    pmItems.push({
+      record: {
+        id: `pm-sts-${Date.now()}-${pmItems.length}-${unitNumber}`,
+        slNo: pmItems.length + 1,
+        branch: d.branch || 'PLS00015',
+        unitNumber,
+        description: d.description || '',
+        equipmentStatus: 'AV',
+        avLocation: 'SOHAR',
+        secondConfirmedBy: '',
+        lastPmDate: '',
+        nextPmDate: '',
+        nextPmType: 'STA REQUIRED',
+        status: 'PENDING',
+        remark: '',
+      },
+      providedFields: provided,
+    });
+  }
+
+  if (pmItems.length === 0) {
+    return { workbook, added: 0, updated: 0 };
+  }
+
+  // Track which units are explicitly non-STS so newly filtered HIRE/SUB-CONT aren't added
+  const merged = mergePMServiceItems(workbook.pmServices, pmItems);
+  const renumbered = merged.records.map((p, idx) => ({ ...p, slNo: idx + 1 }));
+
+  return {
+    workbook: {
+      ...workbook,
+      pmServices: renumbered,
+    },
+    added: merged.stats.added,
+    updated: merged.stats.updated,
   };
 }

@@ -203,3 +203,20 @@ export function calculateDaysInclusive(startISO: string, endISO: string): number
   if (isNaN(startMs) || isNaN(endMs) || endMs < startMs) return 0;
   return Math.floor((endMs - startMs) / 86400000) + 1;
 }
+
+export function addMonthsISODate(
+  rawDate: string | undefined | null,
+  months = 4
+): string {
+  const iso = parseFleetDate(rawDate);
+  if (!iso) return '';
+  const [year, month, day] = iso.split('-').map(Number);
+  const totalMonths = year * 12 + (month - 1) + months;
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonthZero = ((totalMonths % 12) + 12) % 12;
+  const maxDay = new Date(
+    Date.UTC(targetYear, targetMonthZero + 1, 0)
+  ).getUTCDate();
+  const clampedDay = Math.min(day, maxDay);
+  return `${targetYear}-${pad2(targetMonthZero + 1)}-${pad2(clampedDay)}`;
+}

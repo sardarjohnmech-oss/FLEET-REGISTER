@@ -35,7 +35,6 @@ import {
   getAllRegisterExpiryValues,
   getBucketBadgeClasses,
   inferMake,
-  inferModel,
   resolveEnrichedUnits,
 } from '../utils/fleetEngine';
 import { DocumentAlertFilter } from './DocumentRegisterTopBar';
@@ -219,7 +218,7 @@ function resolveTextFieldValue(
     case 'description':
       return rec.description;
     case 'model':
-      return rec.model || inferModel(rec.description, rec.unitNumber);
+      return rec.model || '—';
     case 'category':
       return rec.category || u.resolvedCategory;
     case 'ivmsInstalledBy':
@@ -361,7 +360,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
     const list = enriched.filter((u) => {
       const rec = u.docRecord;
       const resolvedMake = rec.make || inferMake(rec.description);
-      const resolvedModel = rec.model || inferModel(rec.description, rec.unitNumber);
+      const resolvedModel = rec.model || '';
       const resolvedHire = rec.hireSub || u.resolvedEquipmentType;
       const resolvedCat = rec.category || u.resolvedCategory;
 
@@ -620,7 +619,8 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
       } else if (field === 'category') {
         onUpdateDocumentRecord(editingCell.docId, { category: val.toUpperCase() });
       } else if (field === 'model') {
-        onUpdateDocumentRecord(editingCell.docId, { model: val.toUpperCase() });
+        const cleanModel = val === '*' || val === '—' ? '' : val.toUpperCase();
+        onUpdateDocumentRecord(editingCell.docId, { model: cleanModel || undefined });
       } else if (field === 'ivmsInstalledBy') {
         onUpdateDocumentRecord(editingCell.docId, { ivmsInstalledBy: val });
       } else if (field === 'dfmsInstalledBy2') {
@@ -716,7 +716,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
     setNewCompany(rec.company || u.resolvedVendor || 'STS');
     setNewMake(rec.make || inferMake(rec.description) || '');
     setNewDesc(rec.description || '');
-    setNewModel(rec.model || inferModel(rec.description, rec.unitNumber) || '');
+    setNewModel(rec.model || '');
     setNewCategory(rec.category || u.resolvedCategory || 'LIGHT VEHICLE');
     setNewIvmsBy(rec.ivmsInstalledBy === '*' ? '' : rec.ivmsInstalledBy || '');
     setNewDfmsBy2(rec.dfmsInstalledBy2 === '*' ? '' : rec.dfmsInstalledBy2 || '');
@@ -762,7 +762,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
       onAddDocumentUnit({
         branch: newBranch.trim().toUpperCase() || 'PLS00015',
         company: newCompany.trim() || 'STS',
-        unitNumber: newUnitNo.trim().toUpperCase() || newModel.trim().toUpperCase() || 'NIL',
+        unitNumber: newUnitNo.trim().toUpperCase() || 'NIL',
         regNo: newRegNo.trim().toUpperCase() || 'NIL',
         description: newDesc.trim().toUpperCase() || 'UNSPECIFIED',
         make: newMake.trim().toUpperCase() || undefined,
@@ -1621,7 +1621,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                     type="text"
                     value={newModel}
                     onChange={(e) => setNewModel(e.target.value)}
-                    placeholder="e.g. HILUX / XZU6"
+                    placeholder="e.g. 2022"
                     className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md font-mono-tabular focus:outline-none focus:ring-2 focus:ring-[#0096D1] focus:border-[#0096D1]"
                   />
                 </div>
