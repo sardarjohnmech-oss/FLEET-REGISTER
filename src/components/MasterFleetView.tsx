@@ -9,7 +9,11 @@ import {
   GlobalFilters,
   MasterUnit,
 } from '../types/fleet';
-import { matchesVendorTypeSearch } from '../utils/fleetEngine';
+import {
+  matchesVendorTypeSearch,
+  normalizeEquipmentType,
+  resolveMasterEquipmentType,
+} from '../utils/fleetEngine';
 
 interface MasterFleetViewProps {
   data: FleetWorkbookData;
@@ -42,19 +46,38 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
   const [mConf1, setMConf1] = useState('Khajal-Admin');
   const [mConf2, setMConf2] = useState('RENGA RAJ');
 
+  const docHireLookup = useMemo(() => {
+    const byUnit = new Map<string, EquipmentType>();
+    const byReg = new Map<string, EquipmentType>();
+    for (const d of data.documents) {
+      if (!d.hireSub?.trim()) continue;
+      const normType = normalizeEquipmentType(d.hireSub, d.company);
+      const uKey = d.unitNumber.trim().toUpperCase();
+      if (uKey && uKey !== 'NIL') byUnit.set(uKey, normType);
+      const rKey = d.regNo.trim().toUpperCase();
+      if (rKey && rKey !== 'NIL') byReg.set(rKey, normType);
+    }
+    return { byUnit, byReg };
+  }, [data.documents]);
+
   const filteredMaster = useMemo(() => {
-    return data.masterList.filter((m) =>
-      matchesVendorTypeSearch(
-        m.company,
-        m.equipmentType,
-        m.unitNumber,
-        m.regNo,
-        m.description,
-        filters,
-        m.branchPlant
-      )
-    );
-  }, [data.masterList, filters]);
+    return data.masterList
+      .map((m) => ({
+        master: m,
+        resolvedType: resolveMasterEquipmentType(m, docHireLookup),
+      }))
+      .filter(({ master: m, resolvedType }) =>
+        matchesVendorTypeSearch(
+          m.company,
+          resolvedType,
+          m.unitNumber,
+          m.regNo,
+          m.description,
+          filters,
+          m.branchPlant
+        )
+      );
+  }, [data.masterList, docHireLookup, filters]);
 
   const handleMasterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -177,10 +200,10 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
                   </td>
                 </tr>
               ) : (
-                filteredMaster.map((m) => (
+                filteredMaster.map(({ master: m, resolvedType }, idx) => (
                   <tr key={m.id} className="hover:bg-slate-50">
                     <td className="py-1.5 px-1.5 text-center font-mono-tabular text-slate-500">
-                      {m.slNo}
+                      {idx + 1}
                     </td>
                     <td className="py-1.5 px-1.5 text-slate-700 truncate" title={m.company}>
                       {m.company}
@@ -201,7 +224,7 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
                       {m.category}
                     </td>
                     <td className="py-1.5 px-1.5 font-medium text-slate-700 truncate">
-                      {m.equipmentType}
+                      {resolvedType}
                     </td>
                     <td className="py-1.5 px-1">
                       <select

@@ -188,12 +188,12 @@ export const PMServiceView: React.FC<PMServiceViewProps> = ({
                   </td>
                 </tr>
               ) : (
-                filteredPM.map((pm) => {
+                filteredPM.map((pm, idx) => {
                   const isPending = pm.status === 'PENDING';
                   return (
                     <tr key={pm.id} className="hover:bg-slate-50">
                       <td className="py-1.5 px-1.5 text-center font-mono-tabular text-slate-500">
-                        {pm.slNo}
+                        {idx + 1}
                       </td>
                       <td className="py-1.5 px-1.5 font-mono-tabular font-semibold text-slate-900 truncate">
                         {pm.unitNumber}

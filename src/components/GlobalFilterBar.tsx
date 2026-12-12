@@ -16,6 +16,7 @@ interface GlobalFilterBarProps {
   onResetFilters: () => void;
   branches: string[];
   vendors: string[];
+  equipmentTypes: string[];
   sourceFileName?: string;
 }
 
@@ -27,6 +28,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
   onResetFilters,
   branches,
   vendors,
+  equipmentTypes,
   sourceFileName,
 }) => {
   const { monthStart, monthEnd, nextMonthLabel } = getMonthBoundaries(
@@ -210,7 +212,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
               className="h-9 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-md text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-[#0096D1] focus:border-[#0096D1]"
             >
               <option value="ALL">ALL</option>
-              {EQUIPMENT_TYPES.map((t) => (
+              {(equipmentTypes.length > 0 ? equipmentTypes : EQUIPMENT_TYPES).map((t) => (
                 <option key={t} value={t}>
                   {t}
                 </option>

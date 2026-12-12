@@ -22,6 +22,7 @@ import {
 import {
   computeDashboardMetrics,
   getUniqueBranches,
+  getUniqueEquipmentTypes,
   getUniqueVendors,
 } from './utils/fleetEngine';
 import {
@@ -244,6 +245,10 @@ export default function App() {
 
   const vendors = useMemo(() => getUniqueVendors(workbook), [workbook]);
   const branches = useMemo(() => getUniqueBranches(workbook), [workbook]);
+  const equipmentTypes = useMemo(
+    () => getUniqueEquipmentTypes(workbook),
+    [workbook]
+  );
 
   const sidebarCounts = useMemo(() => {
     const computed = computeDashboardMetrics(workbook, filters);
@@ -553,21 +558,40 @@ export default function App() {
     newUnit: Omit<DocumentRecord, 'id' | 'slNo'>
   ) => {
     applyWorkbookEdit((prev) => {
-      const nextSl =
-        prev.documents.reduce((max, d) => Math.max(max, d.slNo), 0) + 1;
+      const updatedDocs = [
+        {
+          ...newUnit,
+          id: `doc-${Date.now()}`,
+          slNo: 1,
+        },
+        ...prev.documents,
+      ].map((d, idx) => ({ ...d, slNo: idx + 1 }));
       return {
         ...prev,
-        documents: [
-          {
-            ...newUnit,
-            id: `doc-${Date.now()}`,
-            slNo: nextSl,
-          },
-          ...prev.documents,
-        ],
+        documents: updatedDocs,
       };
     });
     showToast('success', `Added ${newUnit.unitNumber !== 'NIL' ? newUnit.unitNumber : newUnit.regNo} to Document Register.`);
+  };
+
+  const handleDeleteDocumentUnits = (docIds: string[]) => {
+    if (docIds.length === 0) return;
+    const idSet = new Set(docIds);
+    applyWorkbookEdit((prev) => ({
+      ...prev,
+      documents: prev.documents
+        .filter((d) => !idSet.has(d.id))
+        .map((d, idx) => ({ ...d, slNo: idx + 1 })),
+    }));
+    if (highlightedUnitId && idSet.has(highlightedUnitId)) {
+      setHighlightedUnitId(null);
+    }
+    showToast(
+      'success',
+      docIds.length === 1
+        ? 'Deleted 1 unit row from Document Register.'
+        : `Deleted ${docIds.length} selected unit rows from Document Register.`
+    );
   };
 
 
@@ -692,6 +716,7 @@ export default function App() {
             onResetFilters={() => setFilters(createDefaultFilters())}
             branches={branches}
             vendors={vendors}
+            equipmentTypes={equipmentTypes}
             sourceFileName={workbook.sourceFileName}
           />
         )}
@@ -752,6 +777,7 @@ export default function App() {
             onUpdateDocumentDate={handleUpdateDocumentDate}
             onUpdateDocumentRecord={handleUpdateDocumentRecord}
             onAddDocumentUnit={handleAddDocumentUnit}
+            onDeleteDocumentUnits={handleDeleteDocumentUnits}
             onImportDocuments={handleImportDocuments}
           />
         )}

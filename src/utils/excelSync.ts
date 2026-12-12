@@ -141,7 +141,20 @@ function parseMasterSheetItems(masterSheet: XLSX.WorkSheet): ImportMergeItem<Mas
     );
     const rawCat = cleanStr(getCellByAliases(row, colMap, ['Category', 'CATEGORY']));
     const rawType = cleanStr(
-      getCellByAliases(row, colMap, ['P&E/NON P&E', 'Equipment Type', 'Type', 'Hire/Sub'])
+      getCellByAliases(row, colMap, [
+        'P&E/NON P&E',
+        'Equipment Type',
+        'STS/HIRE/SUB',
+        'STS / HIRE / SUB',
+        'Hire/Sub',
+        'Hire / Sub',
+        'STS/SUB-CONT',
+        'STS / SUB-CONT',
+        'STS/SUB',
+        'Ownership',
+        'Fleet Type',
+        'Type',
+      ])
     );
     const serialRaw = cleanStr(getCellByAliases(row, colMap, ['Serial Number', 'Serial No']));
     const statusRaw = cleanStr(getCellByAliases(row, colMap, ['Equipment Status', 'Status']));
@@ -239,7 +252,14 @@ function parseDocumentSheetItems(docsSheet: XLSX.WorkSheet): ImportMergeItem<Doc
     const row = rows[r];
     if (!Array.isArray(row)) continue;
     const unitNumberRaw = cleanStr(
-      getCellByAliases(row, colMap, ['Unit Number', 'UNIT NO', 'UNIT'])
+      getCellByAliases(row, colMap, [
+        'FLEET NO',
+        'FLEET CODE',
+        'FLEETNO',
+        'Unit Number',
+        'UNIT NO',
+        'UNIT',
+      ])
     );
     const regNoRaw = cleanStr(getCellByAliases(row, colMap, ['REG NO', 'REG#', 'REG']));
     const descriptionRaw = cleanStr(
@@ -257,7 +277,20 @@ function parseDocumentSheetItems(docsSheet: XLSX.WorkSheet): ImportMergeItem<Doc
     const branchRaw = cleanStr(getCellByAliases(row, colMap, ['BRANCH', 'Branch Plant', 'Branch']));
     const companyRaw = cleanStr(getCellByAliases(row, colMap, ['VENDER', 'VENDOR', 'Company']));
     const makeRaw = cleanStr(getCellByAliases(row, colMap, ['MAKE']));
-    const hireSubRaw = cleanStr(getCellByAliases(row, colMap, ['Hire/Sub', 'HIRE/SUB']));
+    const hireSubRaw = cleanStr(
+      getCellByAliases(row, colMap, [
+        'STS/HIRE/SUB',
+        'STS / HIRE / SUB',
+        'Hire/Sub',
+        'HIRE/SUB',
+        'Hire / Sub',
+        'STS/SUB-CONT',
+        'STS / SUB-CONT',
+        'STS/SUB',
+        'Equipment Type',
+        'P&E/NON P&E',
+      ])
+    );
     const categoryRaw = cleanStr(getCellByAliases(row, colMap, ['CATEGORY', 'Category']));
     const ivmsInstalledByRaw = cleanStr(getCellByAliases(row, colMap, ['IVMS INSTALLED BY']));
     const dfmsInstalledBy2Raw = cleanStr(
@@ -580,8 +613,8 @@ export function exportFullWorkbook(data: FleetWorkbookData): void {
   const wb = XLSX.utils.book_new();
 
   // 1. MASTER LIST
-  const masterRows = data.masterList.map((m) => ({
-    'Sl.No': m.slNo,
+  const masterRows = data.masterList.map((m, idx) => ({
+    'Sl.No': idx + 1,
     Company: m.company,
     'Unit Number': m.unitNumber,
     'REG#': m.regNo,
@@ -603,22 +636,23 @@ export function exportFullWorkbook(data: FleetWorkbookData): void {
   XLSX.utils.book_append_sheet(wb, wsMaster, 'MASTER LIST');
 
   // 2. DOCUMENTS
-  const docRows = data.documents.map((d) => {
+  const docRows = data.documents.map((d, idx) => {
     const fmt = (val?: string) => {
       if (!val || val === '*') return '*';
       if (val.toUpperCase() === 'AV') return 'AV';
       return formatDisplayDate(val);
     };
     const row: Record<string, string | number> = {
-      'SL NO': d.slNo,
+      'SL NO': idx + 1,
       BRANCH: d.branch || 'PLS00015',
-      MAKE: d.make || '',
-      'Hire/Sub': d.hireSub || '',
-      VENDER: d.company,
-      CATEGORY: d.category || '',
-      'VEH / EQPT DESCRIPTION': d.description,
+      'FLEET NO': d.unitNumber || 'NIL',
       'REG NO': d.regNo,
+      'STS/HIRE/SUB': d.hireSub || '',
+      VENDER: d.company,
+      MAKE: d.make || '',
+      'VEH / EQPT DESCRIPTION': d.description,
       MODEL: d.model || d.unitNumber,
+      CATEGORY: d.category || '',
       ROP: fmt(d.docs.ROP),
       RAS: fmt(d.docs.RAS),
       VOC: fmt(d.docs.VOC),
@@ -644,8 +678,8 @@ export function exportFullWorkbook(data: FleetWorkbookData): void {
   XLSX.utils.book_append_sheet(wb, wsDocs, 'DOCUMENTS');
 
   // 3. PM SERVICE
-  const pmRows = data.pmServices.map((p) => ({
-    'Sl.No': p.slNo,
+  const pmRows = data.pmServices.map((p, idx) => ({
+    'Sl.No': idx + 1,
     'Unit Number': p.unitNumber,
     Description: p.description,
     'Equipment Status': p.equipmentStatus,
@@ -661,8 +695,8 @@ export function exportFullWorkbook(data: FleetWorkbookData): void {
   XLSX.utils.book_append_sheet(wb, wsPm, 'PM SERVICE');
 
   // 4. BD
-  const bdRows = data.breakdowns.map((b) => ({
-    'Sr No': b.srNo,
+  const bdRows = data.breakdowns.map((b, idx) => ({
+    'Sr No': idx + 1,
     'Fleet Code': b.fleetCode,
     'Make/ Model': b.makeModel,
     'Repair Type': b.repairType,

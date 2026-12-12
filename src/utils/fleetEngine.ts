@@ -17,7 +17,7 @@ import {
 import { classifyExpiryDate, parseFleetDate } from './dateUtils';
 
 const VALID_CATEGORIES = new Set<string>(FLEET_CATEGORIES);
-const VALID_EQUIP_TYPES = new Set<string>(['P&E', 'NON P&E', 'HIRE']);
+const VALID_EQUIP_TYPES = new Set<string>(EQUIPMENT_TYPES);
 
 export const DEFAULT_VENDORS = [
   'STS',
@@ -51,12 +51,24 @@ export function normalizeEquipmentType(
   raw: string | undefined | null,
   company?: string
 ): EquipmentType {
-  if (raw) {
+  if (raw && raw.trim()) {
     const upper = raw.trim().toUpperCase();
-    if (VALID_EQUIP_TYPES.has(upper)) return upper as EquipmentType;
+    if (VALID_EQUIP_TYPES.has(upper)) return upper;
+    if (
+      upper === 'SUB CONT' ||
+      upper === 'SUBCONT' ||
+      upper === 'SUB' ||
+      upper.includes('SUB-CONT') ||
+      upper.includes('SUB CONT') ||
+      upper.includes('SUBCON')
+    ) {
+      return 'SUB-CONT';
+    }
+    if (upper === 'STS') return 'STS';
     if (upper.includes('NON')) return 'NON P&E';
     if (upper.includes('HIRE') || upper.includes('RENT')) return 'HIRE';
     if (upper.includes('P&E')) return 'P&E';
+    return upper;
   }
   const compUpper = (company || '').trim().toUpperCase();
   if (!compUpper || compUpper === 'STS') return 'P&E';
@@ -180,8 +192,11 @@ export function resolveEnrichedUnits(data: FleetWorkbookData): EnrichedDocumentU
       masterUnit?.category ||
       inferCategory(docRecord.unitNumber, docRecord.description);
     const resolvedVendor = (docRecord.company || masterUnit?.company || 'STS').trim();
-    const resolvedEquipmentType =
-      masterUnit?.equipmentType || normalizeEquipmentType(undefined, resolvedVendor);
+    const resolvedEquipmentType = docRecord.hireSub?.trim()
+      ? normalizeEquipmentType(docRecord.hireSub, resolvedVendor)
+      : masterUnit?.equipmentType
+        ? normalizeEquipmentType(masterUnit.equipmentType, resolvedVendor)
+        : normalizeEquipmentType(undefined, resolvedVendor);
     const resolvedBranch = (
       docRecord.branch ||
       masterUnit?.branchPlant ||
@@ -224,6 +239,21 @@ export function getUniqueBranches(data: FleetWorkbookData): string[] {
   return Array.from(set).sort();
 }
 
+export function getUniqueEquipmentTypes(data: FleetWorkbookData): string[] {
+  const set = new Set<string>(EQUIPMENT_TYPES);
+  for (const m of data.masterList) {
+    if (m.equipmentType?.trim()) {
+      set.add(normalizeEquipmentType(m.equipmentType, m.company));
+    }
+  }
+  for (const d of data.documents) {
+    if (d.hireSub?.trim()) {
+      set.add(normalizeEquipmentType(d.hireSub, d.company));
+    }
+  }
+  return Array.from(set);
+}
+
 export function matchesVendorTypeSearch(
   vendor: string,
   equipmentType: EquipmentType,
@@ -245,7 +275,10 @@ export function matchesVendorTypeSearch(
     }
   }
   if (filters.equipmentType !== 'ALL') {
-    if (equipmentType !== filters.equipmentType) {
+    if (
+      equipmentType.trim().toUpperCase() !==
+      filters.equipmentType.trim().toUpperCase()
+    ) {
       return false;
     }
   }
@@ -271,6 +304,8 @@ export interface FleetCategoryMatrixRow {
   pe: number;
   nonPe: number;
   hire: number;
+  sts: number;
+  subCont: number;
   total: number;
 }
 
@@ -279,6 +314,8 @@ export interface DescriptionBreakdownRow {
   pe: number;
   nonPe: number;
   hire: number;
+  sts: number;
+  subCont: number;
   total: number;
 }
 
@@ -297,24 +334,66 @@ export interface DashboardComputation {
   downListUnits: EnrichedDocumentUnit[];
 }
 
+function buildDocHireSubLookup(documents: DocumentRecord[]): {
+  byUnit: Map<string, EquipmentType>;
+  byReg: Map<string, EquipmentType>;
+} {
+  const byUnit = new Map<string, EquipmentType>();
+  const byReg = new Map<string, EquipmentType>();
+  for (const d of documents) {
+    if (!d.hireSub?.trim()) continue;
+    const normType = normalizeEquipmentType(d.hireSub, d.company);
+    const uKey = d.unitNumber.trim().toUpperCase();
+    if (uKey && uKey !== 'NIL') byUnit.set(uKey, normType);
+    const rKey = d.regNo.trim().toUpperCase();
+    if (rKey && rKey !== 'NIL') byReg.set(rKey, normType);
+  }
+  return { byUnit, byReg };
+}
+
+export function resolveMasterEquipmentType(
+  m: MasterUnit,
+  docLookup: { byUnit: Map<string, EquipmentType>; byReg: Map<string, EquipmentType> }
+): EquipmentType {
+  const normalizedMaster = normalizeEquipmentType(m.equipmentType, m.company);
+  if (normalizedMaster === 'STS' || normalizedMaster === 'SUB-CONT') {
+    return normalizedMaster;
+  }
+  const uKey = m.unitNumber.trim().toUpperCase();
+  const rKey = m.regNo.trim().toUpperCase();
+  const docType =
+    (uKey && uKey !== 'NIL' ? docLookup.byUnit.get(uKey) : undefined) ||
+    (rKey && rKey !== 'NIL' ? docLookup.byReg.get(rKey) : undefined);
+  if (docType && (docType === 'STS' || docType === 'SUB-CONT')) {
+    return docType;
+  }
+  return normalizedMaster;
+}
+
 export function computeDashboardMetrics(
   data: FleetWorkbookData,
   filters: GlobalFilters
 ): DashboardComputation {
   const enrichedUnits = resolveEnrichedUnits(data);
+  const docHireLookup = buildDocHireSubLookup(data.documents);
 
   // Filter master list for Total Units & Fleet Count by Category
-  const filteredMaster = data.masterList.filter((m) =>
-    matchesVendorTypeSearch(
-      m.company,
-      m.equipmentType,
-      m.unitNumber,
-      m.regNo,
-      m.description,
-      filters,
-      m.branchPlant
-    )
-  );
+  const filteredMaster = data.masterList
+    .map((m) => ({
+      master: m,
+      resolvedType: resolveMasterEquipmentType(m, docHireLookup),
+    }))
+    .filter(({ master: m, resolvedType }) =>
+      matchesVendorTypeSearch(
+        m.company,
+        resolvedType,
+        m.unitNumber,
+        m.regNo,
+        m.description,
+        filters,
+        m.branchPlant
+      )
+    );
 
   // Filter document register units by Branch, Vendor, Type, and Search
   const filteredDocUnits = enrichedUnits.filter((u) =>
@@ -419,12 +498,13 @@ export function computeDashboardMetrics(
     }
   );
 
-  // Fleet Count by Category & Type (uses MASTER LIST if populated, else enriched doc units)
+  // Fleet Count by Category & Type (uses MASTER LIST if populated/matched, else enriched doc units)
   const categorySource =
-    data.masterList.length > 0
-      ? filteredMaster.map((m) => ({
+    filteredMaster.length > 0 ||
+    (data.masterList.length > 0 && filteredDocUnits.length === 0)
+      ? filteredMaster.map(({ master: m, resolvedType }) => ({
           category: m.category,
-          equipmentType: m.equipmentType,
+          equipmentType: resolvedType,
         }))
       : filteredDocUnits.map((u) => ({
           category: u.resolvedCategory,
@@ -433,14 +513,25 @@ export function computeDashboardMetrics(
 
   const catMap = new Map<FleetCategory, FleetCategoryMatrixRow>();
   for (const cat of FLEET_CATEGORIES) {
-    catMap.set(cat, { category: cat, pe: 0, nonPe: 0, hire: 0, total: 0 });
+    catMap.set(cat, {
+      category: cat,
+      pe: 0,
+      nonPe: 0,
+      hire: 0,
+      sts: 0,
+      subCont: 0,
+      total: 0,
+    });
   }
 
   for (const item of categorySource) {
     const row = catMap.get(item.category);
     if (!row) continue;
-    if (item.equipmentType === 'P&E') row.pe += 1;
-    else if (item.equipmentType === 'NON P&E') row.nonPe += 1;
+    const t = item.equipmentType.trim().toUpperCase();
+    if (t === 'P&E') row.pe += 1;
+    else if (t === 'NON P&E') row.nonPe += 1;
+    else if (t === 'STS') row.sts += 1;
+    else if (t === 'SUB-CONT') row.subCont += 1;
     else row.hire += 1;
     row.total += 1;
   }
@@ -451,9 +542,11 @@ export function computeDashboardMetrics(
       pe: acc.pe + r.pe,
       nonPe: acc.nonPe + r.nonPe,
       hire: acc.hire + r.hire,
+      sts: acc.sts + r.sts,
+      subCont: acc.subCont + r.subCont,
       total: acc.total + r.total,
     }),
-    { pe: 0, nonPe: 0, hire: 0, total: 0 }
+    { pe: 0, nonPe: 0, hire: 0, sts: 0, subCont: 0, total: 0 }
   );
 
   return {
@@ -478,43 +571,50 @@ export function computeDescriptionBreakdown(
   selectedCategory: FleetCategory
 ): { rows: DescriptionBreakdownRow[]; totals: Omit<DescriptionBreakdownRow, 'description'> } {
   const map = new Map<string, DescriptionBreakdownRow>();
+  const docHireLookup = buildDocHireSubLookup(data.documents);
+
+  const filteredMaster = data.masterList
+    .map((m) => ({
+      master: m,
+      resolvedType: resolveMasterEquipmentType(m, docHireLookup),
+    }))
+    .filter(({ master: m, resolvedType }) =>
+      matchesVendorTypeSearch(
+        m.company,
+        resolvedType,
+        m.unitNumber,
+        m.regNo,
+        m.description,
+        filters,
+        m.branchPlant
+      )
+    );
+
+  const filteredDocs = resolveEnrichedUnits(data).filter((u) =>
+    matchesVendorTypeSearch(
+      u.resolvedVendor,
+      u.resolvedEquipmentType,
+      u.docRecord.unitNumber,
+      u.docRecord.regNo,
+      u.docRecord.description,
+      filters,
+      u.resolvedBranch
+    )
+  );
 
   const source =
-    data.masterList.length > 0
-      ? data.masterList
-          .filter((m) =>
-            matchesVendorTypeSearch(
-              m.company,
-              m.equipmentType,
-              m.unitNumber,
-              m.regNo,
-              m.description,
-              filters,
-              m.branchPlant
-            )
-          )
-          .map((m) => ({
-            category: m.category,
-            description: m.description || 'UNSPECIFIED',
-            equipmentType: m.equipmentType,
-          }))
-      : resolveEnrichedUnits(data)
-          .filter((u) =>
-            matchesVendorTypeSearch(
-              u.resolvedVendor,
-              u.resolvedEquipmentType,
-              u.docRecord.unitNumber,
-              u.docRecord.regNo,
-              u.docRecord.description,
-              filters,
-              u.resolvedBranch
-            )
-          )
-          .map((u) => ({
-            category: u.resolvedCategory,
-            description: u.docRecord.description || 'UNSPECIFIED',
-            equipmentType: u.resolvedEquipmentType,
-          }));
+    filteredMaster.length > 0 ||
+    (data.masterList.length > 0 && filteredDocs.length === 0)
+      ? filteredMaster.map(({ master: m, resolvedType }) => ({
+          category: m.category,
+          description: m.description || 'UNSPECIFIED',
+          equipmentType: resolvedType,
+        }))
+      : filteredDocs.map((u) => ({
+          category: u.resolvedCategory,
+          description: u.docRecord.description || 'UNSPECIFIED',
+          equipmentType: u.resolvedEquipmentType,
+        }));
 
   for (const item of source) {
     if (item.category !== selectedCategory) continue;
@@ -525,12 +625,17 @@ export function computeDescriptionBreakdown(
         pe: 0,
         nonPe: 0,
         hire: 0,
+        sts: 0,
+        subCont: 0,
         total: 0,
       });
     }
     const row = map.get(descKey)!;
-    if (item.equipmentType === 'P&E') row.pe += 1;
-    else if (item.equipmentType === 'NON P&E') row.nonPe += 1;
+    const t = item.equipmentType.trim().toUpperCase();
+    if (t === 'P&E') row.pe += 1;
+    else if (t === 'NON P&E') row.nonPe += 1;
+    else if (t === 'STS') row.sts += 1;
+    else if (t === 'SUB-CONT') row.subCont += 1;
     else row.hire += 1;
     row.total += 1;
   }
@@ -541,9 +646,11 @@ export function computeDescriptionBreakdown(
       pe: acc.pe + r.pe,
       nonPe: acc.nonPe + r.nonPe,
       hire: acc.hire + r.hire,
+      sts: acc.sts + r.sts,
+      subCont: acc.subCont + r.subCont,
       total: acc.total + r.total,
     }),
-    { pe: 0, nonPe: 0, hire: 0, total: 0 }
+    { pe: 0, nonPe: 0, hire: 0, sts: 0, subCont: 0, total: 0 }
   );
 
   return { rows, totals };

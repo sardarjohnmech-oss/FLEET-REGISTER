@@ -28,8 +28,14 @@ export const FLEET_CATEGORIES = [
 
 export type FleetCategory = (typeof FLEET_CATEGORIES)[number];
 
-export const EQUIPMENT_TYPES = ['P&E', 'NON P&E', 'HIRE'] as const;
-export type EquipmentType = (typeof EQUIPMENT_TYPES)[number];
+export const EQUIPMENT_TYPES = [
+  'P&E',
+  'NON P&E',
+  'HIRE',
+  'STS',
+  'SUB-CONT',
+] as const;
+export type EquipmentType = string;
 
 export type ExpiryBucket =
   | 'Expired before month'

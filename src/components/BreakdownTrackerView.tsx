@@ -311,12 +311,12 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
                   </td>
                 </tr>
               ) : (
-                filteredBreakdowns.map((bd) => {
+                filteredBreakdowns.map((bd, idx) => {
                   const isUP = bd.status === 'UP';
                   return (
                     <tr key={bd.id} className="hover:bg-slate-50">
                       <td className="py-1.5 px-1.5 text-center font-mono-tabular text-slate-500">
-                        {bd.srNo}
+                        {idx + 1}
                       </td>
                       <td className="py-1.5 px-1.5 font-mono-tabular font-semibold text-slate-900 truncate">
                         {bd.fleetCode}

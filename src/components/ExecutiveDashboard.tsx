@@ -119,8 +119,15 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
 
   // Live Breakdown & Pending PM Service Chart / Notification metrics
   const maintenanceStats = useMemo(() => {
-    const activeBreakdowns = data.breakdowns.filter((b) => b.status === 'UP');
-    const completedBreakdowns = data.breakdowns.filter((b) => b.status === 'WC');
+    const branchFilteredBD = data.breakdowns.filter((b) => {
+      if (!filters.branch || filters.branch === 'ALL') return true;
+      return (
+        (b.branchPlant || 'PLS00015').trim().toUpperCase() ===
+        filters.branch.trim().toUpperCase()
+      );
+    });
+    const activeBreakdowns = branchFilteredBD.filter((b) => b.status === 'UP');
+    const completedBreakdowns = branchFilteredBD.filter((b) => b.status === 'WC');
     const pendingPMs = data.pmServices.filter((p) => p.status === 'PENDING');
     const completedPMs = data.pmServices.filter((p) => p.status === 'COMPLETED');
 
@@ -152,7 +159,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
     return {
       activeBDCount: activeBreakdowns.length,
       completedBDCount: completedBreakdowns.length,
-      totalBDCount: data.breakdowns.length,
+      totalBDCount: branchFilteredBD.length,
       pendingPMCount: pendingPMs.length,
       completedPMCount: completedPMs.length,
       totalPMCount: data.pmServices.length,
@@ -163,7 +170,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       nextPMDate: nextPM?.nextPmDate || '',
       maxChartVal,
     };
-  }, [data.breakdowns, data.pmServices]);
+  }, [data.breakdowns, data.pmServices, filters.branch]);
 
   const monthHeading = `${MONTH_NAMES[filters.month]} ${filters.year}`;
   const shortMonthHeading = `${MONTH_NAMES[filters.month].slice(0, 3)} ${filters.year}`;
@@ -182,7 +189,9 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             <div className="px-3.5 pt-2.5 pb-4">
               <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
                 <span className="font-medium truncate">Master</span>
-                <span className="font-mono-tabular truncate">PLS00015</span>
+                <span className="font-mono-tabular truncate">
+                  {filters.branch === 'ALL' ? 'All Branches' : filters.branch}
+                </span>
               </div>
               <div className="mt-2.5 text-center">
                 <div className="text-3xl font-bold text-[#334155] font-mono-tabular leading-none">
@@ -197,7 +206,9 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                   Total Units
                 </div>
                 <div className="text-[11px] text-white/90 leading-tight truncate mt-0.5">
-                  Filtered by vendor &amp; type
+                  {filters.equipmentType === 'ALL'
+                    ? 'Filtered by branch, vendor & type'
+                    : `Type: ${filters.equipmentType}`}
                 </div>
               </div>
               <SquarePlus className="w-4 h-4 shrink-0 text-white" aria-hidden="true" />
@@ -553,19 +564,23 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             <div className="overflow-x-auto lg:overflow-x-visible">
               <table className="w-full lg:table-fixed text-xs sm:text-sm border-collapse">
                 <colgroup>
-                  <col className="w-[50%]" />
+                  <col className="w-[35%]" />
+                  <col className="w-[9%]" />
                   <col className="w-[12%]" />
-                  <col className="w-[14%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[15%]" />
                   <col className="w-[11%]" />
-                  <col className="w-[13%]" />
                 </colgroup>
                 <thead>
-                  <tr className="bg-[#F4F7FA] border-b border-slate-200 text-[11px] sm:text-xs font-semibold text-slate-600">
+                  <tr className="bg-[#F4F7FA] border-b border-slate-200 text-[11px] font-semibold text-slate-600">
                     <th className="py-2.5 px-3 text-left">Category</th>
-                    <th className="py-2.5 px-2 text-right">P&amp;E</th>
-                    <th className="py-2.5 px-2 text-right leading-tight">NON P&amp;E</th>
-                    <th className="py-2.5 px-2 text-right">HIRE</th>
-                    <th className="py-2.5 px-3 text-right">TOTAL</th>
+                    <th className="py-2.5 px-1.5 text-right whitespace-nowrap">P&amp;E</th>
+                    <th className="py-2.5 px-1.5 text-right leading-tight whitespace-nowrap">NON P&amp;E</th>
+                    <th className="py-2.5 px-1.5 text-right whitespace-nowrap">HIRE</th>
+                    <th className="py-2.5 px-1.5 text-right whitespace-nowrap">STS</th>
+                    <th className="py-2.5 px-1.5 text-right whitespace-nowrap">SUB-CONT</th>
+                    <th className="py-2.5 px-2.5 text-right whitespace-nowrap">TOTAL</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 bg-white">
@@ -600,7 +615,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                                   <ChevronRight className="w-4 h-4" />
                                 )}
                               </span>
-                              <div className="w-12 h-9 sm:w-14 sm:h-10 shrink-0 flex items-center justify-center overflow-hidden rounded bg-white">
+                              <div className="w-10 h-8 sm:w-12 sm:h-9 shrink-0 flex items-center justify-center overflow-hidden rounded bg-white">
                                 {!imgFailed ? (
                                   <img
                                     src={thumb.src}
@@ -625,23 +640,29 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                               </span>
                             </div>
                           </td>
-                          <td className="py-2.5 px-2 text-right font-mono-tabular text-slate-700 align-middle">
+                          <td className="py-2.5 px-1.5 text-right font-mono-tabular text-slate-700 align-middle">
                             {row.pe}
                           </td>
-                          <td className="py-2.5 px-2 text-right font-mono-tabular text-slate-700 align-middle">
+                          <td className="py-2.5 px-1.5 text-right font-mono-tabular text-slate-700 align-middle">
                             {row.nonPe}
                           </td>
-                          <td className="py-2.5 px-2 text-right font-mono-tabular text-slate-700 align-middle">
+                          <td className="py-2.5 px-1.5 text-right font-mono-tabular text-slate-700 align-middle">
                             {row.hire}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-mono-tabular font-bold text-[#9A6B00] align-middle">
+                          <td className="py-2.5 px-1.5 text-right font-mono-tabular text-slate-700 align-middle">
+                            {row.sts}
+                          </td>
+                          <td className="py-2.5 px-1.5 text-right font-mono-tabular text-slate-700 align-middle">
+                            {row.subCont}
+                          </td>
+                          <td className="py-2.5 px-2.5 text-right font-mono-tabular font-bold text-[#9A6B00] align-middle">
                             {row.total}
                           </td>
                         </tr>
 
                         {isExpanded && expandedBreakdown && (
                           <tr>
-                            <td colSpan={5} className="p-0 bg-[#F4F7FA] border-y border-[#0096D1]/35">
+                            <td colSpan={7} className="p-0 bg-[#F4F7FA] border-y border-[#0096D1]/35">
                               <div className="px-3 py-2.5">
                                 <div className="flex items-center justify-between gap-3 pb-2 mb-2 border-b border-slate-200">
                                   <div>
@@ -669,30 +690,34 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                                 <div className="max-h-72 overflow-y-auto fleet-scroll bg-white border border-slate-200 rounded">
                                   <table className="w-full lg:table-fixed text-xs border-collapse">
                                     <colgroup>
-                                      <col className="w-[52%]" />
-                                      <col className="w-[11%]" />
+                                      <col className="w-[36%]" />
+                                      <col className="w-[9%]" />
+                                      <col className="w-[12%]" />
+                                      <col className="w-[9%]" />
+                                      <col className="w-[9%]" />
                                       <col className="w-[14%]" />
-                                      <col className="w-[10%]" />
-                                      <col className="w-[13%]" />
+                                      <col className="w-[11%]" />
                                     </colgroup>
                                     <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 z-10">
                                       <tr className="text-[11px] font-semibold text-slate-600">
                                         <th className="py-2 px-3 text-left">
                                           Veh / Eqpt Description
                                         </th>
-                                        <th className="py-2 px-2 text-right">P&amp;E</th>
-                                        <th className="py-2 px-2 text-right leading-tight">
+                                        <th className="py-2 px-1.5 text-right whitespace-nowrap">P&amp;E</th>
+                                        <th className="py-2 px-1.5 text-right leading-tight whitespace-nowrap">
                                           NON P&amp;E
                                         </th>
-                                        <th className="py-2 px-2 text-right">HIRE</th>
-                                        <th className="py-2 px-3 text-right">TOTAL</th>
+                                        <th className="py-2 px-1.5 text-right whitespace-nowrap">HIRE</th>
+                                        <th className="py-2 px-1.5 text-right whitespace-nowrap">STS</th>
+                                        <th className="py-2 px-1.5 text-right whitespace-nowrap">SUB-CONT</th>
+                                        <th className="py-2 px-2.5 text-right whitespace-nowrap">TOTAL</th>
                                       </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-100">
                                       {expandedBreakdown.rows.length === 0 ? (
                                         <tr>
                                           <td
-                                            colSpan={5}
+                                            colSpan={7}
                                             className="py-6 text-center text-xs text-slate-500"
                                           >
                                             No equipment descriptions match the current filters in{' '}
@@ -708,16 +733,22 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                                             >
                                               {r.description}
                                             </td>
-                                            <td className="py-1.5 px-2 text-right font-mono-tabular text-slate-600">
+                                            <td className="py-1.5 px-1.5 text-right font-mono-tabular text-slate-600">
                                               {r.pe}
                                             </td>
-                                            <td className="py-1.5 px-2 text-right font-mono-tabular text-slate-600">
+                                            <td className="py-1.5 px-1.5 text-right font-mono-tabular text-slate-600">
                                               {r.nonPe}
                                             </td>
-                                            <td className="py-1.5 px-2 text-right font-mono-tabular text-slate-600">
+                                            <td className="py-1.5 px-1.5 text-right font-mono-tabular text-slate-600">
                                               {r.hire}
                                             </td>
-                                            <td className="py-1.5 px-3 text-right font-mono-tabular font-semibold text-slate-900">
+                                            <td className="py-1.5 px-1.5 text-right font-mono-tabular text-slate-600">
+                                              {r.sts}
+                                            </td>
+                                            <td className="py-1.5 px-1.5 text-right font-mono-tabular text-slate-600">
+                                              {r.subCont}
+                                            </td>
+                                            <td className="py-1.5 px-2.5 text-right font-mono-tabular font-semibold text-slate-900">
                                               {r.total}
                                             </td>
                                           </tr>
@@ -733,16 +764,22 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                                           >
                                             TOTAL – {row.category}
                                           </td>
-                                          <td className="py-1.5 px-2 text-right font-mono-tabular">
+                                          <td className="py-1.5 px-1.5 text-right font-mono-tabular">
                                             {expandedBreakdown.totals.pe}
                                           </td>
-                                          <td className="py-1.5 px-2 text-right font-mono-tabular">
+                                          <td className="py-1.5 px-1.5 text-right font-mono-tabular">
                                             {expandedBreakdown.totals.nonPe}
                                           </td>
-                                          <td className="py-1.5 px-2 text-right font-mono-tabular">
+                                          <td className="py-1.5 px-1.5 text-right font-mono-tabular">
                                             {expandedBreakdown.totals.hire}
                                           </td>
-                                          <td className="py-1.5 px-3 text-right font-mono-tabular text-[#16A34A]">
+                                          <td className="py-1.5 px-1.5 text-right font-mono-tabular">
+                                            {expandedBreakdown.totals.sts}
+                                          </td>
+                                          <td className="py-1.5 px-1.5 text-right font-mono-tabular">
+                                            {expandedBreakdown.totals.subCont}
+                                          </td>
+                                          <td className="py-1.5 px-2.5 text-right font-mono-tabular text-[#16A34A]">
                                             {expandedBreakdown.totals.total}
                                           </td>
                                         </tr>
@@ -761,16 +798,22 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                 <tfoot>
                   <tr className="bg-[#F4F7FA] border-t-2 border-slate-300 font-bold text-slate-900">
                     <td className="py-2.5 px-3 text-xs sm:text-sm">TOTAL OF FLEETS</td>
-                    <td className="py-2.5 px-2 text-right font-mono-tabular">
+                    <td className="py-2.5 px-1.5 text-right font-mono-tabular">
                       {metrics.categoryTotals.pe}
                     </td>
-                    <td className="py-2.5 px-2 text-right font-mono-tabular">
+                    <td className="py-2.5 px-1.5 text-right font-mono-tabular">
                       {metrics.categoryTotals.nonPe}
                     </td>
-                    <td className="py-2.5 px-2 text-right font-mono-tabular">
+                    <td className="py-2.5 px-1.5 text-right font-mono-tabular">
                       {metrics.categoryTotals.hire}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono-tabular text-[#9A6B00]">
+                    <td className="py-2.5 px-1.5 text-right font-mono-tabular">
+                      {metrics.categoryTotals.sts}
+                    </td>
+                    <td className="py-2.5 px-1.5 text-right font-mono-tabular">
+                      {metrics.categoryTotals.subCont}
+                    </td>
+                    <td className="py-2.5 px-2.5 text-right font-mono-tabular text-[#9A6B00]">
                       {metrics.categoryTotals.total}
                     </td>
                   </tr>
@@ -1061,7 +1104,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             </span>
           </div>
           <p className="text-xs text-slate-600 mt-1">
-            Period: {monthHeading} · Status: {filters.listStatus} · Document:{' '}
+            Branch: {filters.branch} · Period: {monthHeading} · Status: {filters.listStatus} · Document:{' '}
             {filters.documentType} · Vendor: {filters.vendor} · Type:{' '}
             {filters.equipmentType}
             {filters.searchQuery.trim()
