@@ -28,6 +28,7 @@ import {
   normalizeCategory,
   normalizeEquipmentStatus,
   normalizeEquipmentType,
+  sanitizeBranchValue,
 } from './fleetEngine';
 import { ImportMergeItem, WorkbookMergePayload } from './fleetMerge';
 
@@ -71,6 +72,30 @@ function buildColIndexMap(headerRow: unknown[]): Record<string, number> {
   return map;
 }
 
+const EMPTY_CELL_TOKENS = new Set([
+  '',
+  '*',
+  '-',
+  '—',
+  '--',
+  'N/A',
+  'NA',
+  'NONE',
+  'NULL',
+]);
+
+function isEmptyPlaceholder(val: string, treatNilAsEmpty = true): boolean {
+  const upper = val.trim().toUpperCase();
+  if (EMPTY_CELL_TOKENS.has(upper)) return true;
+  if (treatNilAsEmpty && upper === 'NIL') return true;
+  return false;
+}
+
+function cleanOptionalText(raw: unknown, treatNilAsEmpty = true): string {
+  const str = cleanStr(raw);
+  return isEmptyPlaceholder(str, treatNilAsEmpty) ? '' : str;
+}
+
 function getCellByAliases(
   row: unknown[],
   colMap: Record<string, number>,
@@ -78,16 +103,9 @@ function getCellByAliases(
 ): unknown {
   for (const alias of aliases) {
     const key = normalizeHeader(alias);
-    if (colMap[key] !== undefined) {
+    if (key && colMap[key] !== undefined) {
       return row[colMap[key]];
     }
-  }
-  // Partial match fallback
-  const keys = Object.keys(colMap);
-  for (const alias of aliases) {
-    const norm = normalizeHeader(alias);
-    const found = keys.find((k) => k.includes(norm));
-    if (found) return row[colMap[found]];
   }
   return undefined;
 }
@@ -95,7 +113,7 @@ function getCellByAliases(
 function parseDocCellValue(raw: unknown): string {
   if (raw === null || raw === undefined) return '*';
   const str = cleanStr(raw);
-  if (!str || str === '*') return '*';
+  if (isEmptyPlaceholder(str, true)) return '*';
   if (str.toUpperCase() === 'AV') return 'AV';
   const iso = parseFleetDate(raw);
   return iso || str;
@@ -137,23 +155,36 @@ function parseMasterSheetItems(masterSheet: XLSX.WorkSheet): ImportMergeItem<Mas
   for (let r = hIdx + 1; r < rows.length; r++) {
     const row = rows[r];
     if (!Array.isArray(row)) continue;
-    const fleetNoRaw = cleanStr(
-      getCellByAliases(row, colMap, ['FLEET NO', 'FLEET CODE', 'FLEETNO', 'Fleet No'])
+    const fleetNoRaw = cleanOptionalText(
+      getCellByAliases(row, colMap, ['FLEET NO', 'FLEET CODE', 'FLEETNO', 'Fleet No', 'FLEET']),
+      false
     );
-    const unitNumberRaw = cleanStr(
-      getCellByAliases(row, colMap, ['Unit Number', 'UNIT NO', 'UnitNumber'])
+    const unitNumberRaw = cleanOptionalText(
+      getCellByAliases(row, colMap, ['Unit Number', 'UNIT NO', 'UnitNumber', 'Unit No', 'UNIT']),
+      false
     );
-    const regNoRaw = cleanStr(getCellByAliases(row, colMap, ['REG#', 'REG NO', 'REG']));
-    const descriptionRaw = cleanStr(
-      getCellByAliases(row, colMap, ['Description', 'VEH / EQPT DESCRIPTION', 'Make/Model'])
+    const regNoRaw = cleanOptionalText(
+      getCellByAliases(row, colMap, ['REG#', 'REG NO', 'REG NUMBER', 'REG', 'REGN NO']),
+      false
+    );
+    const descriptionRaw = cleanOptionalText(
+      getCellByAliases(row, colMap, [
+        'Description',
+        'VEH / EQPT DESCRIPTION',
+        'VEH/EQPT DESCRIPTION',
+        'VEHICLE DESCRIPTION',
+        'EQUIPMENT DESCRIPTION',
+        'EQPT DESCRIPTION',
+        'Make/Model',
+      ])
     );
     if (!unitNumberRaw && !fleetNoRaw && !regNoRaw && !descriptionRaw) continue;
 
-    const companyRaw = cleanStr(
-      getCellByAliases(row, colMap, ['Company', 'Vendor', 'VENDER'])
+    const companyRaw = cleanOptionalText(
+      getCellByAliases(row, colMap, ['Company', 'Vendor', 'VENDER', 'VENDOR NAME'])
     );
-    const rawCat = cleanStr(getCellByAliases(row, colMap, ['Category', 'CATEGORY']));
-    const rawType = cleanStr(
+    const rawCat = cleanOptionalText(getCellByAliases(row, colMap, ['Category', 'CATEGORY']));
+    const rawType = cleanOptionalText(
       getCellByAliases(row, colMap, [
         'P&E/NON P&E',
         'Equipment Type',
@@ -169,24 +200,38 @@ function parseMasterSheetItems(masterSheet: XLSX.WorkSheet): ImportMergeItem<Mas
         'Type',
       ])
     );
-    const serialRaw = cleanStr(getCellByAliases(row, colMap, ['Serial Number', 'Serial No']));
-    const statusRaw = cleanStr(getCellByAliases(row, colMap, ['Equipment Status', 'Status']));
-    const branchRaw = cleanStr(getCellByAliases(row, colMap, ['Branch Plant', 'Branch', 'BRANCH']));
-    const businessUnitRaw = cleanStr(getCellByAliases(row, colMap, ['Business Unit']));
-    const locationRaw = cleanStr(getCellByAliases(row, colMap, ['Location']));
-    const projectRaw = cleanStr(getCellByAliases(row, colMap, ['Project']));
-    const avLocationRaw = cleanStr(getCellByAliases(row, colMap, ['AV Location', 'AV Loc']));
-    const firstConfRaw = cleanStr(
+    const serialRaw = cleanOptionalText(
+      getCellByAliases(row, colMap, ['Serial Number', 'Serial No', 'SERIAL'])
+    );
+    const statusRaw = cleanOptionalText(
+      getCellByAliases(row, colMap, ['Equipment Status', 'Eqpt Status', 'Status', 'Eqpt'])
+    );
+    const branchRaw = sanitizeBranchValue(
+      cleanOptionalText(
+        getCellByAliases(row, colMap, ['Branch Plant', 'Branch', 'BRANCH'])
+      )
+    );
+    const businessUnitRaw = cleanOptionalText(getCellByAliases(row, colMap, ['Business Unit']));
+    const locationRaw = cleanOptionalText(getCellByAliases(row, colMap, ['Location']));
+    const projectRaw = cleanOptionalText(getCellByAliases(row, colMap, ['Project']));
+    const avLocationRaw = cleanOptionalText(
+      getCellByAliases(row, colMap, ['AV Location', 'AV Loc'])
+    );
+    const firstConfRaw = cleanOptionalText(
       getCellByAliases(row, colMap, ['1st Confirmed By', '1st Confirmed', '1st Conf.'])
     );
-    const secondConfRaw = cleanStr(
+    const secondConfRaw = cleanOptionalText(
       getCellByAliases(row, colMap, ['2nd Confirmed By', '2nd Confirmed', '2nd Conf.'])
     );
-    const remarkRaw = cleanStr(getCellByAliases(row, colMap, ['Remark', 'Remarks']));
+    const remarkRaw = cleanOptionalText(
+      getCellByAliases(row, colMap, ['Remark', 'Remarks'])
+    );
 
-    const company = companyRaw || 'STS';
-    const category = normalizeCategory(rawCat) || inferCategory(unitNumberRaw, descriptionRaw);
-    const slRaw = Number(cleanStr(getCellByAliases(row, colMap, ['Sl.No', 'SL#', 'Sl No', 'SL NO', 'Sl.'])));
+    const category =
+      normalizeCategory(rawCat) || inferCategory(unitNumberRaw || fleetNoRaw, descriptionRaw);
+    const slRaw = Number(
+      cleanStr(getCellByAliases(row, colMap, ['Sl.No', 'SL#', 'Sl No', 'SL NO', 'Sl.', 'Sr No']))
+    );
 
     const providedFields = new Set<string>();
     if (companyRaw) providedFields.add('company');
@@ -211,20 +256,24 @@ function parseMasterSheetItems(masterSheet: XLSX.WorkSheet): ImportMergeItem<Mas
       record: {
         id: `ml-${Date.now()}-${seq}-${unitNumberRaw || fleetNoRaw || regNoRaw}`,
         slNo: slRaw > 0 ? slRaw : seq,
-        company,
+        company: companyRaw,
         fleetNo: fleetNoRaw || undefined,
         unitNumber: unitNumberRaw || fleetNoRaw || 'NIL',
         regNo: regNoRaw || 'NIL',
         serialNumber: serialRaw,
         description: descriptionRaw,
         category,
-        equipmentType: normalizeEquipmentType(rawType, company),
-        equipmentStatus: normalizeEquipmentStatus(statusRaw),
-        branchPlant: branchRaw || 'PLS00015',
+        equipmentType: rawType
+          ? normalizeEquipmentType(rawType, companyRaw)
+          : companyRaw
+            ? normalizeEquipmentType(undefined, companyRaw)
+            : '',
+        equipmentStatus: statusRaw ? normalizeEquipmentStatus(statusRaw) : '',
+        branchPlant: branchRaw,
         businessUnit: businessUnitRaw,
         location: locationRaw,
         project: projectRaw,
-        avLocation: avLocationRaw || 'SOHAR',
+        avLocation: avLocationRaw,
         firstConfirmedBy: firstConfRaw,
         secondConfirmedBy: secondConfRaw,
         remark: remarkRaw,
@@ -244,8 +293,10 @@ function parseDocumentSheetItems(docsSheet: XLSX.WorkSheet): ImportMergeItem<Doc
   });
   const hIdx = findHeaderRow(rows, [
     'UNITNUMBER',
+    'FLEETNO',
     'VEHEQPTDESCRIPTION',
     'VENDER',
+    'VENDOR',
     'REGNO',
     'ROP',
     'RAS',
@@ -255,38 +306,70 @@ function parseDocumentSheetItems(docsSheet: XLSX.WorkSheet): ImportMergeItem<Doc
   const colMap = buildColIndexMap(rows[hIdx] || []);
   let seq = 1;
   const docAliases: Partial<Record<DocumentType, string[]>> = {
-    TP: ['TP', 'TPI'],
-    'Load Test': ['Load Test', 'LOAD TEST'],
-    'Technical Specifcation': ['Technical Specifcation', 'Technical Specification'],
-    'Civil Defance': ['Civil Defance', 'CIVIL DEFENCE', 'Civil Defence'],
-    'Relife Value': ['Relife Value', 'Relief Valve'],
+    ROP: ['ROP', 'ROP EXPIRY', 'ROP DATE'],
+    RAS: ['RAS', 'RAS EXPIRY', 'RAS DATE'],
+    VOC: ['VOC', 'VOC EXPIRY', 'VOC DATE'],
+    DFMS: ['DFMS', 'DFMS EXPIRY', 'DFMS DATE'],
+    TP: ['TP', 'TPI', 'THIRD PARTY', 'THIRD PARTY INSPECTION'],
+    'Load Test': ['Load Test', 'LOAD TEST', 'LOADTEST'],
+    'WIRE ROPE': ['WIRE ROPE', 'WIREROPE'],
+    'HAND RAIL MPI': ['HAND RAIL MPI', 'HANDRAIL MPI', 'HANDRAILMPI'],
+    MPI: ['MPI'],
+    IVMS: ['IVMS', 'IVMS EXPIRY', 'IVMS DATE'],
+    'Technical Specifcation': [
+      'Technical Specifcation',
+      'Technical Specification',
+      'TECH SPEC',
+    ],
+    'Civil Defance': [
+      'Civil Defance',
+      'CIVIL DEFENCE',
+      'Civil Defence',
+      'CIVIL DEFENSE',
+    ],
+    'Relife Value': ['Relife Value', 'Relief Valve', 'RELIEF VALUE'],
     'SPEED LIMITER': ['SPEED LIMITER', 'SPEEDLIMIT', 'SPEED LIMIT'],
+    'Center of Gravity': ['Center of Gravity', 'CENTRE OF GRAVITY', 'COG'],
   };
 
   for (let r = hIdx + 1; r < rows.length; r++) {
     const row = rows[r];
     if (!Array.isArray(row)) continue;
-    const unitNumberRaw = cleanStr(
+    const unitNumberRaw = cleanOptionalText(
       getCellByAliases(row, colMap, [
         'FLEET NO',
         'FLEET CODE',
         'FLEETNO',
         'Unit Number',
         'UNIT NO',
+        'Unit No',
         'UNIT',
+      ]),
+      false
+    );
+    const regNoRaw = cleanOptionalText(
+      getCellByAliases(row, colMap, ['REG NO', 'REG#', 'REG NUMBER', 'REG']),
+      false
+    );
+    const descriptionRaw = cleanOptionalText(
+      getCellByAliases(row, colMap, [
+        'VEH / EQPT DESCRIPTION',
+        'VEH/EQPT DESCRIPTION',
+        'VEHICLE DESCRIPTION',
+        'EQUIPMENT DESCRIPTION',
+        'Description',
       ])
     );
-    const regNoRaw = cleanStr(getCellByAliases(row, colMap, ['REG NO', 'REG#', 'REG']));
-    const descriptionRaw = cleanStr(
-      getCellByAliases(row, colMap, ['VEH / EQPT DESCRIPTION', 'Description'])
+    const modelRaw = cleanOptionalText(
+      getCellByAliases(row, colMap, [
+        'MODEL',
+        'Model',
+        'MODEL YEAR',
+        'Model Year',
+        'MFG YEAR',
+        'YOM',
+      ])
     );
-    const rawModelCell = cleanStr(
-      getCellByAliases(row, colMap, ['MODEL', 'Model', 'MODEL YEAR', 'Model Year', 'MFG YEAR', 'YOM'])
-    );
-    const modelRaw =
-      rawModelCell === '*' || rawModelCell === '-' || rawModelCell === '—'
-        ? ''
-        : rawModelCell;
     if (!unitNumberRaw && !regNoRaw && !descriptionRaw && !modelRaw) continue;
 
     const docs = createEmptyDocsMap();
@@ -295,10 +378,16 @@ function parseDocumentSheetItems(docsSheet: XLSX.WorkSheet): ImportMergeItem<Doc
       docs[dt] = parseDocCellValue(val);
     }
 
-    const branchRaw = cleanStr(getCellByAliases(row, colMap, ['BRANCH', 'Branch Plant', 'Branch']));
-    const companyRaw = cleanStr(getCellByAliases(row, colMap, ['VENDER', 'VENDOR', 'Company']));
-    const makeRaw = cleanStr(getCellByAliases(row, colMap, ['MAKE']));
-    const hireSubRaw = cleanStr(
+    const branchRaw = sanitizeBranchValue(
+      cleanOptionalText(
+        getCellByAliases(row, colMap, ['BRANCH', 'Branch Plant', 'Branch'])
+      )
+    );
+    const companyRaw = cleanOptionalText(
+      getCellByAliases(row, colMap, ['VENDER', 'VENDOR', 'Company', 'VENDOR NAME'])
+    );
+    const makeRaw = cleanOptionalText(getCellByAliases(row, colMap, ['MAKE', 'BRAND']));
+    const hireSubRaw = cleanOptionalText(
       getCellByAliases(row, colMap, [
         'STS/HIRE/SUB',
         'STS / HIRE / SUB',
@@ -312,13 +401,23 @@ function parseDocumentSheetItems(docsSheet: XLSX.WorkSheet): ImportMergeItem<Doc
         'P&E/NON P&E',
       ])
     );
-    const categoryRaw = cleanStr(getCellByAliases(row, colMap, ['CATEGORY', 'Category']));
-    const ivmsInstalledByRaw = cleanStr(getCellByAliases(row, colMap, ['IVMS INSTALLED BY']));
-    const dfmsInstalledBy2Raw = cleanStr(
-      getCellByAliases(row, colMap, ['DFMS INSTALLED BY2', 'DFMS INSTALLED BY 2', 'DFMS INSTALLED BY'])
+    const categoryRaw = cleanOptionalText(
+      getCellByAliases(row, colMap, ['CATEGORY', 'Category'])
     );
-    const slRaw = Number(cleanStr(getCellByAliases(row, colMap, ['SL NO', 'Sl.No', 'SL#', 'Sl.'])));
-    const mobRaw = getCellByAliases(row, colMap, ['MOB DATE']);
+    const ivmsInstalledByRaw = cleanOptionalText(
+      getCellByAliases(row, colMap, ['IVMS INSTALLED BY'])
+    );
+    const dfmsInstalledBy2Raw = cleanOptionalText(
+      getCellByAliases(row, colMap, [
+        'DFMS INSTALLED BY2',
+        'DFMS INSTALLED BY 2',
+        'DFMS INSTALLED BY',
+      ])
+    );
+    const slRaw = Number(
+      cleanStr(getCellByAliases(row, colMap, ['SL NO', 'Sl.No', 'SL#', 'Sl.', 'Sr No']))
+    );
+    const mobRaw = getCellByAliases(row, colMap, ['MOB DATE', 'MOBILIZATION DATE']);
     const mobParsed = parseDocCellValue(mobRaw);
 
     const providedFields = new Set<string>();
@@ -331,8 +430,8 @@ function parseDocumentSheetItems(docsSheet: XLSX.WorkSheet): ImportMergeItem<Doc
     if (hireSubRaw) providedFields.add('hireSub');
     if (categoryRaw) providedFields.add('category');
     if (modelRaw) providedFields.add('model');
-    if (ivmsInstalledByRaw && ivmsInstalledByRaw !== '*') providedFields.add('ivmsInstalledBy');
-    if (dfmsInstalledBy2Raw && dfmsInstalledBy2Raw !== '*') providedFields.add('dfmsInstalledBy2');
+    if (ivmsInstalledByRaw) providedFields.add('ivmsInstalledBy');
+    if (dfmsInstalledBy2Raw) providedFields.add('dfmsInstalledBy2');
     if (mobParsed && mobParsed !== '*') providedFields.add('mobDate');
 
     documents.push({
@@ -340,7 +439,7 @@ function parseDocumentSheetItems(docsSheet: XLSX.WorkSheet): ImportMergeItem<Doc
         id: `doc-${Date.now()}-${seq}-${unitNumberRaw || regNoRaw || descriptionRaw}`,
         slNo: slRaw > 0 ? slRaw : seq,
         branch: branchRaw || undefined,
-        company: companyRaw || 'STS',
+        company: companyRaw,
         unitNumber: unitNumberRaw || 'NIL',
         regNo: regNoRaw || 'NIL',
         description: descriptionRaw,
@@ -369,6 +468,7 @@ function parsePMSheetItems(pmSheet: XLSX.WorkSheet): ImportMergeItem<PMServiceRe
   const hIdx = findHeaderRow(rows, [
     'UNITNUMBER',
     'UNITNO',
+    'FLEETNO',
     'NEXTPMSERVICEDATE',
     'LASTPMSERVICEDATE',
     'NEXTPMDATE',
@@ -381,32 +481,51 @@ function parsePMSheetItems(pmSheet: XLSX.WorkSheet): ImportMergeItem<PMServiceRe
   for (let r = hIdx + 1; r < rows.length; r++) {
     const row = rows[r];
     if (!Array.isArray(row)) continue;
-    const unitNumber = cleanStr(getCellByAliases(row, colMap, ['Unit Number', 'UNIT NO', 'Unit No', 'Fleet No', 'FLEET NO']));
-    const descriptionRaw = cleanStr(getCellByAliases(row, colMap, ['Description']));
+    const unitNumber = cleanOptionalText(
+      getCellByAliases(row, colMap, ['Unit Number', 'UNIT NO', 'Unit No', 'Fleet No', 'FLEET NO', 'FLEET CODE']),
+      false
+    );
+    const descriptionRaw = cleanOptionalText(
+      getCellByAliases(row, colMap, ['Description', 'VEH / EQPT DESCRIPTION', 'VEH/EQPT DESCRIPTION'])
+    );
     if (!unitNumber && !descriptionRaw) continue;
 
-    const branchRaw = cleanStr(getCellByAliases(row, colMap, ['Branch Plant', 'Branch', 'BRANCH']));
-    const slRaw = Number(cleanStr(getCellByAliases(row, colMap, ['Sl.No', 'SL#', 'SL NO', 'Sl.'])));
-    const pmStatusExplicit = cleanStr(getCellByAliases(row, colMap, ['PM Status']));
+    const branchRaw = sanitizeBranchValue(
+      cleanOptionalText(
+        getCellByAliases(row, colMap, ['Branch Plant', 'Branch', 'BRANCH'])
+      )
+    );
+    const slRaw = Number(
+      cleanStr(getCellByAliases(row, colMap, ['Sl.No', 'SL#', 'SL NO', 'Sl.', 'Sr No']))
+    );
+    const pmStatusExplicit = cleanOptionalText(getCellByAliases(row, colMap, ['PM Status']));
     const rawStatus = (
-      pmStatusExplicit || cleanStr(getCellByAliases(row, colMap, ['STATUS', 'Status']))
+      pmStatusExplicit || cleanOptionalText(getCellByAliases(row, colMap, ['STATUS', 'Status']))
     ).toUpperCase();
     const status: PMStatus = rawStatus === 'COMPLETED' ? 'COMPLETED' : 'PENDING';
     const lastRaw = getCellByAliases(row, colMap, ['Last PM Service Date', 'Last PM Date']);
     const nextRaw = getCellByAliases(row, colMap, ['NEXT PM Service Date', 'Next PM Date']);
-    const eqStatusRaw = cleanStr(
+    const eqStatusRaw = cleanOptionalText(
       getCellByAliases(
         row,
         colMap,
         pmStatusExplicit ? ['Equipment Status', 'Eqpt', 'Status'] : ['Equipment Status', 'Eqpt']
       )
     );
-    const avLocationRaw = cleanStr(getCellByAliases(row, colMap, ['AV Location', 'AV Loc']));
-    const secondConfRaw = cleanStr(getCellByAliases(row, colMap, ['2nd Confirmed By', '2nd Conf.']));
-    const nextTypeRaw = cleanStr(getCellByAliases(row, colMap, ['Type of Next PM service', 'PM Type']));
-    const remarkRaw = cleanStr(getCellByAliases(row, colMap, ['Remark', 'Remarks']));
-    const lastPmDate = parseFleetDate(lastRaw) || cleanStr(lastRaw);
-    const parsedNextPm = parseFleetDate(nextRaw) || cleanStr(nextRaw);
+    const avLocationRaw = cleanOptionalText(
+      getCellByAliases(row, colMap, ['AV Location', 'AV Loc'])
+    );
+    const secondConfRaw = cleanOptionalText(
+      getCellByAliases(row, colMap, ['2nd Confirmed By', '2nd Conf.'])
+    );
+    const nextTypeRaw = cleanOptionalText(
+      getCellByAliases(row, colMap, ['Type of Next PM service', 'PM Type'])
+    );
+    const remarkRaw = cleanOptionalText(getCellByAliases(row, colMap, ['Remark', 'Remarks']));
+    const lastClean = cleanOptionalText(lastRaw);
+    const nextClean = cleanOptionalText(nextRaw);
+    const lastPmDate = lastClean ? parseFleetDate(lastRaw) || lastClean : '';
+    const parsedNextPm = nextClean ? parseFleetDate(nextRaw) || nextClean : '';
     const nextPmDate =
       parsedNextPm || (lastPmDate ? addMonthsISODate(lastPmDate, 4) : '');
 
@@ -429,8 +548,8 @@ function parsePMSheetItems(pmSheet: XLSX.WorkSheet): ImportMergeItem<PMServiceRe
         branch: branchRaw || undefined,
         unitNumber: unitNumber || 'NIL',
         description: descriptionRaw,
-        equipmentStatus: normalizeEquipmentStatus(eqStatusRaw),
-        avLocation: avLocationRaw || 'SOHAR',
+        equipmentStatus: eqStatusRaw ? normalizeEquipmentStatus(eqStatusRaw) : '',
+        avLocation: avLocationRaw,
         secondConfirmedBy: secondConfRaw,
         lastPmDate,
         nextPmDate,
@@ -510,22 +629,27 @@ export function parseExcelWorkbookForMerge(
     for (let r = hIdx + 1; r < rows.length; r++) {
       const row = rows[r];
       if (!Array.isArray(row)) continue;
-      const fleetCode = cleanStr(getCellByAliases(row, colMap, ['Fleet Code', 'Unit Number']));
-      const repairDescription = cleanStr(
+      const fleetCode = cleanOptionalText(
+        getCellByAliases(row, colMap, ['Fleet Code', 'Unit Number', 'Fleet No', 'FLEET NO']),
+        false
+      );
+      const repairDescription = cleanOptionalText(
         getCellByAliases(row, colMap, ['Repair Description', 'Description'])
       );
       if (!fleetCode || !repairDescription) continue;
 
-      const srRaw = Number(cleanStr(getCellByAliases(row, colMap, ['Sr No', 'Sl.No'])));
-      const makeModelRaw = cleanStr(getCellByAliases(row, colMap, ['Make/ Model', 'Make/Model']));
-      const rawType = cleanStr(
+      const srRaw = Number(cleanStr(getCellByAliases(row, colMap, ['Sr No', 'Sl.No', 'SL NO'])));
+      const makeModelRaw = cleanOptionalText(
+        getCellByAliases(row, colMap, ['Make/ Model', 'Make/Model'])
+      );
+      const rawType = cleanOptionalText(
         getCellByAliases(row, colMap, ['Repair Type', 'MIN / MJR / Accident'])
       ).toUpperCase();
       let repairType: RepairType = 'MJR';
       if (rawType.includes('MIN')) repairType = 'MIN';
       else if (rawType.includes('ACC')) repairType = 'Accident';
 
-      const rawStatus = cleanStr(getCellByAliases(row, colMap, ['Status'])).toUpperCase();
+      const rawStatus = cleanOptionalText(getCellByAliases(row, colMap, ['Status'])).toUpperCase();
       const status: BreakdownStatus = rawStatus === 'WC' ? 'WC' : 'UP';
 
       const dateBD = parseFleetDate(getCellByAliases(row, colMap, ['Date B/D', 'Date BD'])) || '';
@@ -533,10 +657,16 @@ export function parseExcelWorkbookForMerge(
         parseFleetDate(getCellByAliases(row, colMap, ['Date In', 'Ghala W/S'])) || '';
       const bdClosedDate =
         parseFleetDate(getCellByAliases(row, colMap, ['B/D Closed Date', 'Closed Date'])) || '';
-      const repairLocationRaw = cleanStr(getCellByAliases(row, colMap, ['Repair Location']));
-      const branchPlantRaw = cleanStr(getCellByAliases(row, colMap, ['Branch Plant', 'Branch']));
-      const remarksRaw = cleanStr(getCellByAliases(row, colMap, ['Remarks', 'Remark']));
-      const brNumberRaw = cleanStr(getCellByAliases(row, colMap, ['BR Number']));
+      const repairLocationRaw = cleanOptionalText(
+        getCellByAliases(row, colMap, ['Repair Location'])
+      );
+      const branchPlantRaw = sanitizeBranchValue(
+        cleanOptionalText(
+          getCellByAliases(row, colMap, ['Branch Plant', 'Branch', 'BRANCH'])
+        )
+      );
+      const remarksRaw = cleanOptionalText(getCellByAliases(row, colMap, ['Remarks', 'Remark']));
+      const brNumberRaw = cleanOptionalText(getCellByAliases(row, colMap, ['BR Number']));
 
       const normalDaysStr = cleanStr(getCellByAliases(row, colMap, ['Normal breakdown days']));
       const demobDaysStr = cleanStr(getCellByAliases(row, colMap, ['Demob B/D days', 'Transport']));
@@ -581,8 +711,8 @@ export function parseExcelWorkbookForMerge(
           repairDescription,
           dateBD,
           dateIn,
-          repairLocation: repairLocationRaw || 'SOHAR',
-          branchPlant: branchPlantRaw || 'PLS00015',
+          repairLocation: repairLocationRaw,
+          branchPlant: branchPlantRaw,
           status,
           remarks: remarksRaw,
           bdClosedDate,
@@ -679,7 +809,7 @@ export function exportFullWorkbook(data: FleetWorkbookData): void {
     };
     const row: Record<string, string | number> = {
       'SL NO': idx + 1,
-      BRANCH: d.branch || 'PLS00015',
+      BRANCH: d.branch || '',
       'FLEET NO': d.unitNumber || 'NIL',
       'REG NO': d.regNo,
       'STS/HIRE/SUB': d.hireSub || '',
@@ -715,7 +845,7 @@ export function exportFullWorkbook(data: FleetWorkbookData): void {
   // 3. PM SERVICE
   const pmRows = data.pmServices.map((p, idx) => ({
     'Sl.No': idx + 1,
-    BRANCH: p.branch || 'PLS00015',
+    BRANCH: p.branch || '',
     'Fleet No': p.unitNumber,
     Description: p.description,
     'Equipment Status': p.equipmentStatus,
@@ -757,7 +887,7 @@ export function exportFullWorkbook(data: FleetWorkbookData): void {
   const listsObj = data.listsSheet || {
     DOCUMENTS: [...DOCUMENT_TYPES],
     CATEGORIES: ['STATIC EQUIPMENT', 'LIGHT VEHICLE', 'HEAVY VEHICLE', 'MOBILE EARTH MOVING EQUIPMENT', 'EARTH MOVING EQUIPMENT'],
-    TYPES: ['P&E', 'NON P&E', 'HIRE'],
+    TYPES: ['STS', 'HIRE', 'SUB-CONT'],
     PM_TYPES: ['STA REQUIRED', 'STB REQUIRED', 'STB+ REQUIRED', 'STC REQUIRED', 'STD REQUIRED'],
   };
   const listKeys = Object.keys(listsObj);

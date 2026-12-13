@@ -204,19 +204,19 @@ function resolveTextFieldValue(
   const rec = u.docRecord;
   switch (field) {
     case 'branch':
-      return u.resolvedBranch;
+      return u.resolvedBranch || '—';
     case 'unitNumber':
       return rec.unitNumber || 'NIL';
     case 'regNo':
       return rec.regNo;
     case 'hireSub':
-      return rec.hireSub || u.resolvedEquipmentType;
+      return rec.hireSub || u.resolvedEquipmentType || '—';
     case 'company':
-      return u.resolvedVendor;
+      return u.resolvedVendor || '—';
     case 'make':
       return rec.make || inferMake(rec.description);
     case 'description':
-      return rec.description;
+      return rec.description || '—';
     case 'model':
       return rec.model || '—';
     case 'category':

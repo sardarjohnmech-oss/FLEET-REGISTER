@@ -71,7 +71,8 @@ export function normalizeEquipmentType(
     return upper;
   }
   const compUpper = (company || '').trim().toUpperCase();
-  if (!compUpper || compUpper === 'STS') return 'P&E';
+  if (!compUpper) return '';
+  if (compUpper === 'STS') return 'STS';
   return 'HIRE';
 }
 
@@ -81,7 +82,15 @@ export function isSTSFleet(
 ): boolean {
   const t = (typeOrHireSub || '').trim().toUpperCase();
   const c = (company || '').trim().toUpperCase();
-  if (t === 'STS') return true;
+  if (
+    t === 'STS' ||
+    t === 'P&E' ||
+    t === 'NON P&E' ||
+    t === 'NON-P&E' ||
+    t === 'NON P & E'
+  ) {
+    return true;
+  }
   if (
     t === 'HIRE' ||
     t === 'SUB-CONT' ||
@@ -229,16 +238,16 @@ export function resolveEnrichedUnits(data: FleetWorkbookData): EnrichedDocumentU
       normalizeCategory(docRecord.category) ||
       masterUnit?.category ||
       inferCategory(docRecord.unitNumber, docRecord.description);
-    const resolvedVendor = (docRecord.company || masterUnit?.company || 'STS').trim();
+    const resolvedVendor = (docRecord.company || masterUnit?.company || '').trim();
     const resolvedEquipmentType = docRecord.hireSub?.trim()
       ? normalizeEquipmentType(docRecord.hireSub, resolvedVendor)
       : masterUnit?.equipmentType
         ? normalizeEquipmentType(masterUnit.equipmentType, resolvedVendor)
         : normalizeEquipmentType(undefined, resolvedVendor);
     const resolvedBranch = (
-      docRecord.branch ||
-      masterUnit?.branchPlant ||
-      'PLS00015'
+      sanitizeBranchValue(docRecord.branch) ||
+      sanitizeBranchValue(masterUnit?.branchPlant) ||
+      ''
     ).trim();
 
     return {
@@ -263,17 +272,107 @@ export function getUniqueVendors(data: FleetWorkbookData): string[] {
   return Array.from(set);
 }
 
-export function getUniqueBranches(data: FleetWorkbookData): string[] {
-  const set = new Set<string>(['PLS00015']);
-  for (const m of data.masterList) {
-    if (m.branchPlant.trim()) set.add(m.branchPlant.trim().toUpperCase());
+export function sanitizeBranchValue(val: string | undefined | null): string {
+  const trimmed = (val || '').trim();
+  const upper = trimmed.toUpperCase();
+  if (
+    !upper ||
+    upper === '-' ||
+    upper === '—' ||
+    upper === '*' ||
+    upper === 'NIL' ||
+    upper === 'N/A' ||
+    upper === 'NA' ||
+    upper === 'NONE' ||
+    upper === 'NULL'
+  ) {
+    return '';
   }
-  for (const d of data.documents) {
-    if (d.branch?.trim()) set.add(d.branch.trim().toUpperCase());
+  return trimmed;
+}
+
+function isValidBranchToken(val: string | undefined | null): string | null {
+  const cleaned = sanitizeBranchValue(val);
+  return cleaned ? cleaned.toUpperCase() : null;
+}
+
+export function getUniqueBranches(
+  data: FleetWorkbookData,
+  activeTab?: string
+): string[] {
+  const set = new Set<string>();
+
+  const addMasterBranches = () => {
+    for (const m of data.masterList) {
+      const br = isValidBranchToken(m.branchPlant);
+      if (br) set.add(br);
+    }
+  };
+
+  const addDocumentBranches = () => {
+    const { byUnit, byReg } = buildMasterLookups(data.masterList);
+    for (const d of data.documents) {
+      let br = isValidBranchToken(d.branch);
+      if (!br) {
+        const uKey = d.unitNumber.trim().toUpperCase();
+        const rKey = d.regNo.trim().toUpperCase();
+        const mu =
+          (uKey && uKey !== 'NIL' ? byUnit.get(uKey) : undefined) ||
+          (rKey && rKey !== 'NIL' ? byReg.get(rKey) : undefined);
+        br = isValidBranchToken(mu?.branchPlant);
+      }
+      if (br) set.add(br);
+    }
+  };
+
+  const addPMBranches = () => {
+    const unitMap = new Map<string, string>();
+    for (const d of data.documents) {
+      const key = (d.unitNumber || '').trim().toUpperCase();
+      const br = isValidBranchToken(d.branch);
+      if (key && key !== 'NIL' && br) unitMap.set(key, br);
+    }
+    for (const m of data.masterList) {
+      const br = isValidBranchToken(m.branchPlant);
+      if (!br) continue;
+      const k1 = (m.fleetNo || '').trim().toUpperCase();
+      const k2 = (m.unitNumber || '').trim().toUpperCase();
+      if (k1 && k1 !== 'NIL') unitMap.set(k1, br);
+      if (k2 && k2 !== 'NIL') unitMap.set(k2, br);
+    }
+    for (const pm of data.pmServices) {
+      const br =
+        isValidBranchToken(pm.branch) ||
+        unitMap.get((pm.unitNumber || '').trim().toUpperCase()) ||
+        null;
+      if (br) set.add(br);
+    }
+  };
+
+  const addBreakdownBranches = () => {
+    for (const b of data.breakdowns) {
+      const br = isValidBranchToken(b.branchPlant);
+      if (br) set.add(br);
+    }
+  };
+
+  if (activeTab === 'MASTER') {
+    addMasterBranches();
+  } else if (activeTab === 'DOCUMENTS') {
+    addDocumentBranches();
+  } else if (activeTab === 'PM SERVICE') {
+    addPMBranches();
+  } else if (activeTab === 'BD') {
+    addBreakdownBranches();
+  } else if (activeTab === 'DOWN LIST') {
+    addDocumentBranches();
+  } else {
+    addMasterBranches();
+    addDocumentBranches();
+    addPMBranches();
+    addBreakdownBranches();
   }
-  for (const b of data.breakdowns) {
-    if (b.branchPlant.trim()) set.add(b.branchPlant.trim().toUpperCase());
-  }
+
   return Array.from(set).sort();
 }
 
@@ -302,7 +401,7 @@ export function matchesVendorTypeSearch(
   branch?: string
 ): boolean {
   if (filters.branch && filters.branch !== 'ALL') {
-    const resolvedBranch = (branch || 'PLS00015').trim().toLowerCase();
+    const resolvedBranch = sanitizeBranchValue(branch).toLowerCase();
     if (resolvedBranch !== filters.branch.trim().toLowerCase()) {
       return false;
     }
@@ -313,10 +412,13 @@ export function matchesVendorTypeSearch(
     }
   }
   if (filters.equipmentType !== 'ALL') {
-    if (
-      equipmentType.trim().toUpperCase() !==
-      filters.equipmentType.trim().toUpperCase()
-    ) {
+    const targetType = filters.equipmentType.trim().toUpperCase();
+    const actualType = equipmentType.trim().toUpperCase();
+    if (targetType === 'STS') {
+      if (actualType !== 'STS' && actualType !== 'P&E' && actualType !== 'NON P&E') {
+        return false;
+      }
+    } else if (actualType !== targetType) {
       return false;
     }
   }
@@ -339,20 +441,16 @@ export interface DocumentMatrixRow {
 
 export interface FleetCategoryMatrixRow {
   category: FleetCategory;
-  pe: number;
-  nonPe: number;
-  hire: number;
   sts: number;
+  hire: number;
   subCont: number;
   total: number;
 }
 
 export interface DescriptionBreakdownRow {
   description: string;
-  pe: number;
-  nonPe: number;
-  hire: number;
   sts: number;
+  hire: number;
   subCont: number;
   total: number;
 }
@@ -553,10 +651,8 @@ export function computeDashboardMetrics(
   for (const cat of FLEET_CATEGORIES) {
     catMap.set(cat, {
       category: cat,
-      pe: 0,
-      nonPe: 0,
-      hire: 0,
       sts: 0,
+      hire: 0,
       subCont: 0,
       total: 0,
     });
@@ -566,9 +662,7 @@ export function computeDashboardMetrics(
     const row = catMap.get(item.category);
     if (!row) continue;
     const t = item.equipmentType.trim().toUpperCase();
-    if (t === 'P&E') row.pe += 1;
-    else if (t === 'NON P&E') row.nonPe += 1;
-    else if (t === 'STS') row.sts += 1;
+    if (t === 'P&E' || t === 'NON P&E' || t === 'STS') row.sts += 1;
     else if (t === 'SUB-CONT') row.subCont += 1;
     else row.hire += 1;
     row.total += 1;
@@ -577,14 +671,12 @@ export function computeDashboardMetrics(
   const categoryMatrix = FLEET_CATEGORIES.map((c) => catMap.get(c)!);
   const categoryTotals = categoryMatrix.reduce(
     (acc, r) => ({
-      pe: acc.pe + r.pe,
-      nonPe: acc.nonPe + r.nonPe,
-      hire: acc.hire + r.hire,
       sts: acc.sts + r.sts,
+      hire: acc.hire + r.hire,
       subCont: acc.subCont + r.subCont,
       total: acc.total + r.total,
     }),
-    { pe: 0, nonPe: 0, hire: 0, sts: 0, subCont: 0, total: 0 }
+    { sts: 0, hire: 0, subCont: 0, total: 0 }
   );
 
   return {
@@ -660,19 +752,15 @@ export function computeDescriptionBreakdown(
     if (!map.has(descKey)) {
       map.set(descKey, {
         description: descKey,
-        pe: 0,
-        nonPe: 0,
-        hire: 0,
         sts: 0,
+        hire: 0,
         subCont: 0,
         total: 0,
       });
     }
     const row = map.get(descKey)!;
     const t = item.equipmentType.trim().toUpperCase();
-    if (t === 'P&E') row.pe += 1;
-    else if (t === 'NON P&E') row.nonPe += 1;
-    else if (t === 'STS') row.sts += 1;
+    if (t === 'P&E' || t === 'NON P&E' || t === 'STS') row.sts += 1;
     else if (t === 'SUB-CONT') row.subCont += 1;
     else row.hire += 1;
     row.total += 1;
@@ -681,14 +769,12 @@ export function computeDescriptionBreakdown(
   const rows = Array.from(map.values()).sort((a, b) => b.total - a.total || a.description.localeCompare(b.description));
   const totals = rows.reduce(
     (acc, r) => ({
-      pe: acc.pe + r.pe,
-      nonPe: acc.nonPe + r.nonPe,
-      hire: acc.hire + r.hire,
       sts: acc.sts + r.sts,
+      hire: acc.hire + r.hire,
       subCont: acc.subCont + r.subCont,
       total: acc.total + r.total,
     }),
-    { pe: 0, nonPe: 0, hire: 0, sts: 0, subCont: 0, total: 0 }
+    { sts: 0, hire: 0, subCont: 0, total: 0 }
   );
 
   return { rows, totals };

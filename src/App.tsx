@@ -25,6 +25,7 @@ import {
   getUniqueEquipmentTypes,
   getUniqueVendors,
   normalizeEquipmentStatus,
+  sanitizeBranchValue,
 } from './utils/fleetEngine';
 import {
   mapDocumentItemsToMasterItems,
@@ -86,18 +87,26 @@ function normalizeWorkbookDocuments(parsed: FleetWorkbookData): FleetWorkbookDat
     ...parsed,
     masterList: parsed.masterList.map((m) => ({
       ...m,
+      branchPlant: sanitizeBranchValue(m.branchPlant),
       equipmentStatus: normalizeEquipmentStatus(m.equipmentStatus),
     })),
     pmServices: (parsed.pmServices || []).map((pm) => {
       const nextPmDate =
         pm.nextPmDate ||
         (pm.lastPmDate ? addMonthsISODate(pm.lastPmDate, 4) : '');
+      const cleanedBranch =
+        pm.branch !== undefined ? sanitizeBranchValue(pm.branch) : undefined;
       return {
         ...pm,
+        ...(cleanedBranch !== undefined ? { branch: cleanedBranch || undefined } : {}),
         equipmentStatus: normalizeEquipmentStatus(pm.equipmentStatus),
         nextPmDate,
       };
     }),
+    breakdowns: (parsed.breakdowns || []).map((b) => ({
+      ...b,
+      branchPlant: sanitizeBranchValue(b.branchPlant),
+    })),
     documents: parsed.documents.map((doc) => {
       const legacy = doc as DocumentRecord & {
         extraDocs?: Record<string, string>;
@@ -121,8 +130,11 @@ function normalizeWorkbookDocuments(parsed: FleetWorkbookData): FleetWorkbookDat
           }
         }
       }
+      const cleanedDocBranch =
+        doc.branch !== undefined ? sanitizeBranchValue(doc.branch) : undefined;
       return {
         ...doc,
+        ...(cleanedDocBranch !== undefined ? { branch: cleanedDocBranch || undefined } : {}),
         docs: nextDocs,
       };
     }),
@@ -192,6 +204,13 @@ export default function App() {
         if (cancelled) return;
         if (idbUploaded) {
           setHasUploadedSource(true);
+          const cleanedSnapshot = normalizeWorkbookDocuments(idbUploaded);
+          void saveUploadedSnapshotToIDB(cleanedSnapshot);
+          try {
+            localStorage.setItem(STORAGE_UPLOADED_KEY, JSON.stringify(cleanedSnapshot));
+          } catch {
+            // IndexedDB holds full uploaded snapshot
+          }
         }
         if (
           !hasUserMutatedRef.current &&
@@ -202,6 +221,12 @@ export default function App() {
           const normalized = normalizeWorkbookDocuments(idbActive);
           workbookRef.current = normalized;
           setWorkbook(normalized);
+          void saveActiveWorkbookToIDB(normalized);
+          try {
+            localStorage.setItem(STORAGE_ACTIVE_KEY, JSON.stringify(normalized));
+          } catch {
+            // IndexedDB holds full active workbook
+          }
         }
       } finally {
         idbHydratedRef.current = true;
@@ -263,11 +288,23 @@ export default function App() {
   };
 
   const vendors = useMemo(() => getUniqueVendors(workbook), [workbook]);
-  const branches = useMemo(() => getUniqueBranches(workbook), [workbook]);
+  const branches = useMemo(
+    () => getUniqueBranches(workbook, activeTab),
+    [workbook, activeTab]
+  );
   const equipmentTypes = useMemo(
     () => getUniqueEquipmentTypes(workbook),
     [workbook]
   );
+
+  useEffect(() => {
+    if (
+      filters.branch !== 'ALL' &&
+      !branches.some((b) => b.toUpperCase() === filters.branch.trim().toUpperCase())
+    ) {
+      setFilters((prev) => ({ ...prev, branch: 'ALL' }));
+    }
+  }, [branches, filters.branch]);
 
   const sidebarCounts = useMemo(() => {
     const computed = computeDashboardMetrics(workbook, filters);
@@ -472,12 +509,12 @@ export default function App() {
         return;
       }
 
-      const nextWorkbook: FleetWorkbookData = {
+      const nextWorkbook = syncSTSFleetsToPMServices({
         ...workbookRef.current,
         pmServices: currentPm,
         sourceFileName: lastFileName,
         lastImportedAt: new Date().toISOString(),
-      };
+      }).workbook;
       await persistWorkbookAndSnapshot(nextWorkbook);
       const fileLabel =
         files.length === 1 ? `"${files[0].name}"` : `${importedCount} files`;

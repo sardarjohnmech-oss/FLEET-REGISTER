@@ -28,7 +28,10 @@ import {
   parseFleetDate,
   toISODate,
 } from '../utils/dateUtils';
-import { normalizeEquipmentStatus } from '../utils/fleetEngine';
+import {
+  normalizeEquipmentStatus,
+  sanitizeBranchValue,
+} from '../utils/fleetEngine';
 import { exportPMServicePdf } from '../utils/pdfExport';
 
 interface PMServiceViewProps {
@@ -273,7 +276,7 @@ function getPMColumnDisplayValue(
     case 'slNo':
       return String(autoSl ?? pm.slNo);
     case 'branch':
-      return resolvedBranch || pm.branch || 'PLS00015';
+      return resolvedBranch || pm.branch || '—';
     case 'unitNumber':
       return pm.unitNumber || '—';
     case 'description':
@@ -326,8 +329,8 @@ export const PMServiceView: React.FC<PMServiceViewProps> = ({
 }) => {
   const [pmFilterStatus, setPmFilterStatus] = useState<'ALL' | PMStatus>('ALL');
   const [pmDateMode, setPmDateMode] = useState<
-    'MONTH_ONLY' | 'MONTH_YEAR' | 'ALL'
-  >('MONTH_ONLY');
+    'ALL' | 'UNSCHEDULED' | 'MONTH_ONLY' | 'MONTH_YEAR'
+  >('ALL');
   const [showAddPM, setShowAddPM] = useState(false);
   const pmImportInputRef = useRef<HTMLInputElement>(null);
 
@@ -341,7 +344,9 @@ export const PMServiceView: React.FC<PMServiceViewProps> = ({
       if (prev.year !== filters.year && prev.month === filters.month) {
         setPmDateMode('MONTH_YEAR');
       } else {
-        setPmDateMode((curr) => (curr === 'ALL' ? 'MONTH_ONLY' : curr));
+        setPmDateMode((curr) =>
+          curr === 'ALL' || curr === 'UNSCHEDULED' ? 'MONTH_ONLY' : curr
+        );
       }
       prevMonthYearRef.current = { month: filters.month, year: filters.year };
     }
@@ -375,14 +380,15 @@ export const PMServiceView: React.FC<PMServiceViewProps> = ({
     const map = new Map<string, string>();
     for (const d of data.documents) {
       const key = (d.unitNumber || '').trim().toUpperCase();
-      if (key && key !== 'NIL' && d.branch?.trim()) {
-        map.set(key, d.branch.trim());
+      const br = sanitizeBranchValue(d.branch);
+      if (key && key !== 'NIL' && br) {
+        map.set(key, br);
       }
     }
     for (const m of data.masterList) {
       const key1 = (m.fleetNo || '').trim().toUpperCase();
       const key2 = (m.unitNumber || '').trim().toUpperCase();
-      const br = m.branchPlant?.trim();
+      const br = sanitizeBranchValue(m.branchPlant);
       if (!br) continue;
       if (key1 && key1 !== 'NIL') map.set(key1, br);
       if (key2 && key2 !== 'NIL') map.set(key2, br);
@@ -391,9 +397,10 @@ export const PMServiceView: React.FC<PMServiceViewProps> = ({
   }, [data.masterList, data.documents]);
 
   const resolvePMBranch = (pm: PMServiceRecord): string => {
-    if (pm.branch?.trim()) return pm.branch.trim();
+    const direct = sanitizeBranchValue(pm.branch);
+    if (direct) return direct;
     const key = (pm.unitNumber || '').trim().toUpperCase();
-    return unitBranchMap.get(key) || 'PLS00015';
+    return unitBranchMap.get(key) || '—';
   };
 
   // Close header filter popover on outside click or Escape
@@ -428,7 +435,11 @@ export const PMServiceView: React.FC<PMServiceViewProps> = ({
       ) {
         return false;
       }
-      if (pmDateMode !== 'ALL') {
+      if (pmDateMode === 'UNSCHEDULED') {
+        const hasLast = Boolean(parseFleetDate(pm.lastPmDate) || pm.lastPmDate?.trim());
+        const hasNext = Boolean(parseFleetDate(pm.nextPmDate) || pm.nextPmDate?.trim());
+        if (hasLast || hasNext) return false;
+      } else if (pmDateMode !== 'ALL') {
         const nextIso = parseFleetDate(pm.nextPmDate);
         if (!nextIso) return false;
         const [yrStr, moStr] = nextIso.split('-');
@@ -607,10 +618,12 @@ export const PMServiceView: React.FC<PMServiceViewProps> = ({
   const selectedMonthName = MONTH_NAMES[filters.month] || 'Month';
   const monthFilterLabel =
     pmDateMode === 'ALL'
-      ? 'Next PM: All Months'
-      : pmDateMode === 'MONTH_YEAR'
-        ? `Next PM: ${selectedMonthName} ${filters.year}`
-        : `Next PM: ${selectedMonthName} (All Years)`;
+      ? 'All Units (Filled & Date Not Filled)'
+      : pmDateMode === 'UNSCHEDULED'
+        ? 'Date Not Filled Only'
+        : pmDateMode === 'MONTH_YEAR'
+          ? `Next PM: ${selectedMonthName} ${filters.year}`
+          : `Next PM: ${selectedMonthName} (All Years)`;
 
   const filteredPendingCount = useMemo(
     () => filteredPM.filter((p) => p.status !== 'COMPLETED').length,
@@ -712,18 +725,23 @@ export const PMServiceView: React.FC<PMServiceViewProps> = ({
             value={pmDateMode}
             onChange={(e) =>
               setPmDateMode(
-                e.target.value as 'MONTH_ONLY' | 'MONTH_YEAR' | 'ALL'
+                e.target.value as
+                  | 'ALL'
+                  | 'UNSCHEDULED'
+                  | 'MONTH_ONLY'
+                  | 'MONTH_YEAR'
               )
             }
             className="h-9 px-2.5 text-xs font-semibold bg-[#FFFBEB] border border-[#D9A300] rounded-md text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0096D1] focus:border-[#0096D1]"
           >
+            <option value="ALL">All Units (Filled & Date Not Filled)</option>
+            <option value="UNSCHEDULED">Date Not Filled Only</option>
             <option value="MONTH_ONLY">
               Next PM: {selectedMonthName} (All Years)
             </option>
             <option value="MONTH_YEAR">
               Next PM: {selectedMonthName} {filters.year}
             </option>
-            <option value="ALL">Next PM: All Months</option>
           </select>
 
           <select

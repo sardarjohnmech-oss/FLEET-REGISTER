@@ -94,7 +94,7 @@ function getColumnFilterDisplayValue(
     case 'slNo':
       return String(autoSl ?? m.slNo);
     case 'branchPlant':
-      return m.branchPlant || 'PLS00015';
+      return m.branchPlant || '—';
     case 'fleetNo':
       return row.fleetDisplay || 'NIL';
     case 'regNo':
@@ -901,7 +901,7 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
                         {idx + 1}
                       </td>
                       <td className="py-1.5 px-2 text-center font-mono-tabular text-slate-600 border-l border-slate-100 whitespace-nowrap">
-                        {m.branchPlant}
+                        {m.branchPlant || '—'}
                       </td>
                       <td className="py-1.5 px-2 font-mono-tabular font-semibold text-slate-900 border-l border-slate-100 whitespace-nowrap">
                         {fleetDisplay}

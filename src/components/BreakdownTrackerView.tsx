@@ -13,6 +13,7 @@ import {
   formatDisplayDate,
   toISODate,
 } from '../utils/dateUtils';
+import { sanitizeBranchValue } from '../utils/fleetEngine';
 
 interface BreakdownTrackerViewProps {
   data: FleetWorkbookData;
@@ -52,7 +53,7 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
       if (
         filters.branch &&
         filters.branch !== 'ALL' &&
-        (b.branchPlant || 'PLS00015').trim().toUpperCase() !==
+        sanitizeBranchValue(b.branchPlant).toUpperCase() !==
           filters.branch.trim().toUpperCase()
       ) {
         return false;

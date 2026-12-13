@@ -85,9 +85,16 @@ export function mergeMasterListItems(
       });
     }
     if (matchIdx === -1 && isMeaningfulId(incReg)) {
-      matchIdx = result.findIndex(
-        (ex) => isMeaningfulId(ex.regNo) && norm(ex.regNo) === incReg
-      );
+      matchIdx = result.findIndex((ex) => {
+        if (!isMeaningfulId(ex.regNo) || norm(ex.regNo) !== incReg) return false;
+        const exFleetId = isMeaningfulId(ex.unitNumber)
+          ? norm(ex.unitNumber)
+          : norm(ex.fleetNo);
+        if (isMeaningfulId(exFleetId) && isMeaningfulId(targetFleetId) && exFleetId !== targetFleetId) {
+          return false;
+        }
+        return true;
+      });
     }
     if (matchIdx === -1 && isMeaningfulId(incSerial)) {
       matchIdx = result.findIndex(
@@ -167,11 +174,14 @@ export function mergeDocumentItems(
   let added = 0;
   let updated = 0;
 
+  const initialCount = existing.length;
+  const fallbackUsed = new Set<number>();
+
   for (const { record: inc, providedFields } of incoming) {
     const incReg = norm(inc.regNo);
     const incUnit = norm(inc.unitNumber);
     const incDesc = norm(inc.description);
-    const incBranch = norm(inc.branch || 'PLS00015');
+    const incBranch = norm(inc.branch);
 
     let matchIdx = -1;
 
@@ -194,14 +204,20 @@ export function mergeDocumentItems(
       });
     }
 
-    // 3. Fallback match for equipment without REG NO or Unit No by description + branch + make/vendor
+    // 3. Fallback match for unnumbered equipment only against pre-existing rows (so multiple new rows stay distinct lines)
     if (matchIdx === -1 && !isMeaningfulId(incReg) && !isMeaningfulId(incUnit) && incDesc) {
       matchIdx = result.findIndex(
-        (ex) =>
+        (ex, idx) =>
+          idx < initialCount &&
+          !fallbackUsed.has(idx) &&
           !isMeaningfulId(ex.regNo) &&
+          !isMeaningfulId(ex.unitNumber) &&
           norm(ex.description) === incDesc &&
-          norm(ex.branch || 'PLS00015') === incBranch
+          (!incBranch || !norm(ex.branch) || norm(ex.branch) === incBranch)
       );
+      if (matchIdx >= 0) {
+        fallbackUsed.add(matchIdx);
+      }
     }
 
     if (matchIdx >= 0) {
@@ -435,7 +451,7 @@ export function mapDocumentItemsToMasterItems(
     if (hasHire) provided.add('equipmentType');
 
     const unitNum = isMeaningfulId(doc.unitNumber) ? doc.unitNumber : 'NIL';
-    const company = doc.company || 'STS';
+    const company = hasVendor ? doc.company : '';
 
     return {
       record: {
@@ -446,17 +462,18 @@ export function mapDocumentItemsToMasterItems(
         unitNumber: unitNum,
         regNo: doc.regNo || 'NIL',
         serialNumber: '',
-        description: doc.description || '',
+        description: hasDesc ? doc.description : '',
         category:
           normalizeCategory(doc.category) ||
           inferCategory(unitNum, doc.description || ''),
-        equipmentType: normalizeEquipmentType(doc.hireSub, company),
-        equipmentStatus: 'AV',
-        branchPlant: doc.branch || 'PLS00015',
-        businessUnit: 'SOHAR OPS',
-        location: 'SOHAR',
+        equipmentType:
+          hasHire || hasVendor ? normalizeEquipmentType(doc.hireSub, company) : '',
+        equipmentStatus: '',
+        branchPlant: hasBranch ? doc.branch || '' : '',
+        businessUnit: '',
+        location: '',
         project: '',
-        avLocation: 'SOHAR',
+        avLocation: '',
         firstConfirmedBy: '',
         secondConfirmedBy: '',
         remark: '',
@@ -500,13 +517,13 @@ export function mapMasterItemsToDocumentItems(
       record: {
         id: `doc-sync-${Date.now()}-${idx}-${effectiveFleet || m.regNo}`,
         slNo: m.slNo || idx + 1,
-        branch: m.branchPlant || 'PLS00015',
-        company: m.company || 'STS',
+        branch: hasBranch ? m.branchPlant : undefined,
+        company: hasVendor ? m.company : '',
         unitNumber: isMeaningfulId(effectiveFleet) ? effectiveFleet : 'NIL',
         regNo: m.regNo || 'NIL',
-        description: m.description || '',
-        hireSub: m.equipmentType || undefined,
-        category: m.category || undefined,
+        description: hasDesc ? m.description : '',
+        hireSub: hasType ? m.equipmentType : undefined,
+        category: hasCat ? m.category : undefined,
         docs: createEmptyDocsMap(),
       },
       providedFields: provided,
@@ -612,9 +629,33 @@ export function syncSTSFleetsToPMServices(
   const pmItems: ImportMergeItem<PMServiceRecord>[] = [];
   const seenUnits = new Set<string>();
 
-  // 1. Collect STS fleets from Master Fleet List first (carries Status, AV Loc, 2nd Conf.)
+  const docIsSTSByUnit = new Set<string>();
+  const docIsSTSByReg = new Set<string>();
+  for (const d of workbook.documents) {
+    if (!isSTSFleet(d.company, d.hireSub)) continue;
+    const uKey = norm(d.unitNumber);
+    const rKey = norm(d.regNo);
+    if (isMeaningfulId(uKey)) docIsSTSByUnit.add(uKey);
+    if (isMeaningfulId(rKey)) docIsSTSByReg.add(rKey);
+  }
+
+  // 1. Collect ALL STS fleets from Master Fleet List first (carries Branch, Status, AV Loc, 2nd Conf.)
   for (const m of workbook.masterList) {
-    if (!isSTSFleet(m.company, m.equipmentType)) continue;
+    const mUnitKey = norm(m.unitNumber);
+    const mFleetKey = norm(m.fleetNo);
+    const mRegKey = norm(m.regNo);
+    const eqTypeNorm = normalizeEquipmentType(m.equipmentType, m.company);
+    const isMasterSTS =
+      eqTypeNorm === 'STS' ||
+      eqTypeNorm === 'P&E' ||
+      eqTypeNorm === 'NON P&E' ||
+      isSTSFleet(m.company, m.equipmentType) ||
+      (eqTypeNorm !== 'HIRE' &&
+        eqTypeNorm !== 'SUB-CONT' &&
+        ((isMeaningfulId(mFleetKey) && docIsSTSByUnit.has(mFleetKey)) ||
+          (isMeaningfulId(mUnitKey) && docIsSTSByUnit.has(mUnitKey)) ||
+          (isMeaningfulId(mRegKey) && docIsSTSByReg.has(mRegKey))));
+    if (!isMasterSTS) continue;
     const rawUnit = isMeaningfulId(m.fleetNo) ? m.fleetNo! : m.unitNumber;
     const unitNumber = isMeaningfulId(rawUnit)
       ? rawUnit.trim().toUpperCase()
@@ -635,11 +676,11 @@ export function syncSTSFleetsToPMServices(
       record: {
         id: `pm-sts-${Date.now()}-${pmItems.length}-${unitNumber}`,
         slNo: pmItems.length + 1,
-        branch: m.branchPlant || 'PLS00015',
+        branch: m.branchPlant?.trim() || undefined,
         unitNumber,
         description: m.description || '',
-        equipmentStatus: m.equipmentStatus || 'AV',
-        avLocation: m.avLocation || 'SOHAR',
+        equipmentStatus: m.equipmentStatus || '',
+        avLocation: m.avLocation || '',
         secondConfirmedBy: m.secondConfirmedBy || '',
         lastPmDate: '',
         nextPmDate: '',
@@ -670,11 +711,11 @@ export function syncSTSFleetsToPMServices(
       record: {
         id: `pm-sts-${Date.now()}-${pmItems.length}-${unitNumber}`,
         slNo: pmItems.length + 1,
-        branch: d.branch || 'PLS00015',
+        branch: d.branch?.trim() || undefined,
         unitNumber,
         description: d.description || '',
-        equipmentStatus: 'AV',
-        avLocation: 'SOHAR',
+        equipmentStatus: '',
+        avLocation: '',
         secondConfirmedBy: '',
         lastPmDate: '',
         nextPmDate: '',
