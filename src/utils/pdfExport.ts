@@ -382,3 +382,196 @@ export function exportPMServicePdf(
   const safeStatus = summary.pmFilterStatus.replace(/[^a-zA-Z0-9]+/g, '_');
   doc.save(`SOHAR_FLEETS_PM_SERVICE_${safeBranch}_${safeStatus}.pdf`);
 }
+
+export interface BreakdownPdfRow {
+  srNo: number;
+  fleetCode: string;
+  makeModel: string;
+  repairType: string;
+  repairDescription: string;
+  dateBD: string;
+  dateIn: string;
+  repairLocation: string;
+  status: string;
+  bdClosedDate: string;
+  days: number;
+  brNumber: string;
+}
+
+export function exportBreakdownPdf(
+  rows: BreakdownPdfRow[],
+  summary: {
+    branchFilter: string;
+    monthLabel: string;
+    statusFilter: string;
+    locationFilter: string;
+    searchQuery: string;
+    activeHeaderFilterCount: number;
+    upCount: number;
+    wcCount: number;
+  }
+): void {
+  const doc = new jsPDF({
+    orientation: 'landscape',
+    unit: 'mm',
+    format: 'a4',
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+
+  // Chrome Gold (#FFC000) Header Band
+  doc.setFillColor(255, 192, 0);
+  doc.rect(0, 0, pageWidth, 21.5, 'F');
+  doc.setFillColor(179, 134, 0);
+  doc.rect(0, 21.5, pageWidth, 1, 'F');
+
+  doc.setTextColor(15, 23, 42);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13);
+  doc.text('FLEET REGISTER — STS P&E Daily Breakdown Tracker (BD)', 12, 10);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  const filterParts = [
+    `Branch: ${summary.branchFilter}`,
+    `Month: ${summary.monthLabel}`,
+    `Status: ${summary.statusFilter}`,
+    `Workshop: ${summary.locationFilter}`,
+    `UP: ${summary.upCount}`,
+    `WC: ${summary.wcCount}`,
+  ];
+  if (summary.activeHeaderFilterCount > 0) {
+    filterParts.push(`Column Filters: ${summary.activeHeaderFilterCount} active`);
+  }
+  if (summary.searchQuery.trim()) {
+    filterParts.push(`Search: "${summary.searchQuery.trim()}"`);
+  }
+  doc.text(filterParts.join('  |  '), 12, 16.5);
+
+  const generatedStamp = `Records: ${rows.length}  |  Printed: ${formatCompactDate(
+    new Date().toISOString().slice(0, 10)
+  )}`;
+  doc.text(generatedStamp, pageWidth - 12, 10, { align: 'right' });
+
+  const bodyRows = rows.map((r) => [
+    String(r.srNo),
+    r.fleetCode || '—',
+    r.makeModel || '—',
+    r.repairType || '—',
+    r.repairDescription || '—',
+    r.dateBD ? formatCompactDate(r.dateBD) : '—',
+    r.dateIn ? formatCompactDate(r.dateIn) : '—',
+    r.repairLocation || '—',
+    r.status || 'UP',
+    r.bdClosedDate ? formatCompactDate(r.bdClosedDate) : '—',
+    String(r.days),
+    r.brNumber || '—',
+  ]);
+
+  autoTable(doc, {
+    startY: 26,
+    margin: { left: 12, right: 12, bottom: 14 },
+    head: [
+      [
+        'Sr',
+        'Fleet Code',
+        'Make / Model',
+        'Type',
+        'Repair Description',
+        'Date B/D',
+        'Date In',
+        'Location',
+        'Status',
+        'Closed Date',
+        'Days',
+        'BR No',
+      ],
+    ],
+    body:
+      bodyRows.length > 0
+        ? bodyRows
+        : [
+            [
+              {
+                content: 'No breakdown tickets match the selected filters.',
+                colSpan: 12,
+                styles: { halign: 'center', textColor: [100, 116, 139] },
+              },
+            ],
+          ],
+    theme: 'grid',
+    styles: {
+      font: 'helvetica',
+      fontSize: 7.5,
+      cellPadding: 1.8,
+      textColor: [15, 23, 42],
+      lineColor: [226, 232, 240],
+      lineWidth: 0.2,
+      overflow: 'linebreak',
+    },
+    headStyles: {
+      fillColor: [255, 192, 0],
+      textColor: [15, 23, 42],
+      fontStyle: 'bold',
+      fontSize: 7.5,
+      halign: 'left',
+    },
+    alternateRowStyles: {
+      fillColor: [248, 250, 252],
+    },
+    columnStyles: {
+      0: { cellWidth: 10, halign: 'center' },
+      1: { cellWidth: 20, fontStyle: 'bold' },
+      2: { cellWidth: 41 },
+      3: { cellWidth: 13, halign: 'center', fontStyle: 'bold' },
+      4: { cellWidth: 57 },
+      5: { cellWidth: 21, halign: 'center' },
+      6: { cellWidth: 21, halign: 'center' },
+      7: { cellWidth: 21 },
+      8: { cellWidth: 15, halign: 'center', fontStyle: 'bold' },
+      9: { cellWidth: 21, halign: 'center' },
+      10: { cellWidth: 13, halign: 'right', fontStyle: 'bold' },
+      11: { cellWidth: 20 },
+    },
+    didParseCell(data) {
+      if (data.section !== 'body' || rows.length === 0) return;
+      const src = rows[data.row.index];
+      if (!src) return;
+
+      if (src.status === 'WC') {
+        data.cell.styles.fillColor = [239, 255, 246]; // #EFFFF6
+      }
+
+      if (data.column.index === 8) {
+        if (src.status === 'WC') {
+          data.cell.styles.textColor = [22, 163, 74];
+          data.cell.styles.fillColor = [240, 253, 244];
+        } else {
+          data.cell.styles.textColor = [220, 38, 38];
+          data.cell.styles.fillColor = [254, 242, 242];
+        }
+      }
+    },
+    didDrawPage(data) {
+      const pageCount = doc.getNumberOfPages();
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(
+        `SOHAR FLEETS · Daily Breakdown Tracker · Branch: ${summary.branchFilter} · Month: ${summary.monthLabel} · Status: ${summary.statusFilter}`,
+        12,
+        pageHeight - 6
+      );
+      doc.text(
+        `Page ${data.pageNumber} of ${pageCount}`,
+        pageWidth - 12,
+        pageHeight - 6,
+        { align: 'right' }
+      );
+    },
+  });
+
+  const safeMonth = summary.monthLabel.replace(/[^a-zA-Z0-9]+/g, '_');
+  const safeStatus = summary.statusFilter.replace(/[^a-zA-Z0-9]+/g, '_');
+  doc.save(`SOHAR_FLEETS_BD_TRACKER_${safeMonth}_${safeStatus}.pdf`);
+}

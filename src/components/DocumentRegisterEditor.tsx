@@ -43,7 +43,11 @@ interface DocumentRegisterEditorProps {
   data: FleetWorkbookData;
   filters: GlobalFilters;
   alertFilter: DocumentAlertFilter;
-  highlightedUnitId: string | null;
+  highlightedTarget: {
+    unitId: string;
+    docType?: DocumentType;
+    nonce: number;
+  } | null;
   onClearHighlight: () => void;
   onUpdateDocumentDate: (
     docId: string,
@@ -261,7 +265,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
   data,
   filters,
   alertFilter,
-  highlightedUnitId,
+  highlightedTarget,
   onClearHighlight,
   onUpdateDocumentDate,
   onUpdateDocumentRecord,
@@ -315,9 +319,12 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
   );
 
   const rowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
+  const cellRefs = useRef<Record<string, HTMLTableCellElement | null>>({});
+  const lastProcessedJumpRef = useRef<number | null>(null);
   const headerPopoverRef = useRef<HTMLDivElement | null>(null);
   const docImportInputRef = useRef<HTMLInputElement>(null);
   const selectAllRef = useRef<HTMLInputElement>(null);
+  const highlightedUnitId = highlightedTarget?.unitId ?? null;
 
   const { todayISO, monthEnd, nextMonthEnd } = useMemo(() => {
     const now = new Date();
@@ -489,13 +496,46 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
   }, [baseFilteredRows, autoSlMap, columnFilters, sortState]);
 
   useEffect(() => {
-    if (highlightedUnitId && rowRefs.current[highlightedUnitId]) {
-      rowRefs.current[highlightedUnitId]?.scrollIntoView({
+    if (!highlightedTarget) {
+      lastProcessedJumpRef.current = null;
+      return;
+    }
+    const { unitId, docType, nonce } = highlightedTarget;
+    if (lastProcessedJumpRef.current === nonce) return;
+
+    const targetUnit = filteredRows.find((u) => u.docRecord.id === unitId);
+    if (!targetUnit) {
+      if (Object.keys(columnFilters).length > 0 || sortState !== null) {
+        setColumnFilters({});
+        setSortState(null);
+      }
+      return;
+    }
+
+    lastProcessedJumpRef.current = nonce;
+
+    if (docType) {
+      const rawVal = targetUnit.docRecord.docs[docType] || '*';
+      const iso = parseFleetDate(rawVal);
+      setEditingCell({
+        docId: unitId,
+        colKey: docType,
+        mode: 'date',
+        docType,
+      });
+      setEditValue(iso || '');
+    }
+
+    requestAnimationFrame(() => {
+      const cellEl = docType ? cellRefs.current[`${unitId}::${docType}`] : null;
+      const targetEl = cellEl || rowRefs.current[unitId];
+      targetEl?.scrollIntoView({
         behavior: 'smooth',
         block: 'center',
+        inline: 'center',
       });
-    }
-  }, [highlightedUnitId]);
+    });
+  }, [highlightedTarget, filteredRows, columnFilters, sortState]);
 
   // Keep selectedIds synced with existing document IDs
   useEffect(() => {
@@ -895,7 +935,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
       </div>
 
       <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-        <div className="overflow-x-auto fleet-scroll max-h-[calc(100vh-220px)] overflow-y-auto">
+        <div className="overflow-x-auto fleet-scroll min-h-[260px] max-h-[calc(100vh-220px)] overflow-y-auto">
           <table className="w-max min-w-full text-[11px] border-collapse">
             <thead className="sticky top-0 z-20 bg-[#FFC000] text-slate-950 border-b-2 border-[#C79200]">
               <tr>
@@ -1386,6 +1426,9 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                         const isEditing =
                           editingCell?.docId === rec.id &&
                           editingCell?.colKey === col.key;
+                        const isMatchedTargetCell =
+                          highlightedTarget?.unitId === rec.id &&
+                          highlightedTarget?.docType === col.key;
                         const bucket = classifyByCurrentDate(
                           raw,
                           todayISO,
@@ -1397,6 +1440,9 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                         return (
                           <td
                             key={col.key}
+                            ref={(el) => {
+                              cellRefs.current[`${rec.id}::${col.key}`] = el;
+                            }}
                             onClick={() => {
                               if (!isEditing) {
                                 startDateEdit(rec.id, col.key, raw, 'date', col.key);
@@ -1408,9 +1454,11 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                                 : `${col.label}: Click to edit expiry date`
                             }
                             className={`relative py-1.5 px-1.5 text-center font-mono-tabular whitespace-nowrap border-l border-slate-100 cursor-pointer transition-colors hover:ring-1 hover:ring-inset hover:ring-[#0096D1] ${
-                              badge
-                                ? `${badge.bg} ${badge.text} font-medium`
-                                : 'text-slate-400'
+                              isMatchedTargetCell
+                                ? 'ring-2 ring-inset ring-[#FFC000] bg-[#FFFBEB] text-slate-900 font-bold'
+                                : badge
+                                  ? `${badge.bg} ${badge.text} font-medium`
+                                  : 'text-slate-400'
                             }`}
                           >
                             {bucket ? formatCompactDate(raw) : raw || '*'}

@@ -17,6 +17,7 @@ import {
   addMonthsISODate,
   calculateDaysInclusive,
   classifyExpiryDate,
+  computeBreakdownDays,
   formatDisplayDate,
   MONTH_NAMES,
   parseFleetDate,
@@ -862,24 +863,31 @@ export function exportFullWorkbook(data: FleetWorkbookData): void {
   XLSX.utils.book_append_sheet(wb, wsPm, 'PM SERVICE');
 
   // 4. BD
-  const bdRows = data.breakdowns.map((b, idx) => ({
-    'Sr No': idx + 1,
-    'Fleet Code': b.fleetCode,
-    'Make/ Model': b.makeModel,
-    'Repair Type': b.repairType,
-    'Repair Description': b.repairDescription,
-    'Date B/D': b.dateBD ? formatDisplayDate(b.dateBD) : '',
-    'Date In': b.dateIn ? formatDisplayDate(b.dateIn) : '',
-    'Repair Location': b.repairLocation,
-    'Branch Plant': b.branchPlant,
-    Status: b.status,
-    Remarks: b.remarks,
-    'B/D Closed Date': b.bdClosedDate ? formatDisplayDate(b.bdClosedDate) : '',
-    'Normal breakdown days': b.normalBreakdownDays,
-    'Demob B/D days': b.demobBDDays,
-    'Total breakdown days': b.totalBreakdownDays,
-    'BR Number': b.brNumber,
-  }));
+  const bdRows = data.breakdowns.map((b, idx) => {
+    const liveDays = computeBreakdownDays(
+      b.dateBD,
+      b.bdClosedDate,
+      b.totalBreakdownDays
+    );
+    return {
+      'Sr No': idx + 1,
+      'Fleet Code': b.fleetCode,
+      'Make/ Model': b.makeModel,
+      'Repair Type': b.repairType,
+      'Repair Description': b.repairDescription,
+      'Date B/D': b.dateBD ? formatDisplayDate(b.dateBD) : '',
+      'Date In': b.dateIn ? formatDisplayDate(b.dateIn) : '',
+      'Repair Location': b.repairLocation,
+      'Branch Plant': b.branchPlant,
+      Status: b.status,
+      Remarks: b.remarks,
+      'B/D Closed Date': b.bdClosedDate ? formatDisplayDate(b.bdClosedDate) : '',
+      'Normal breakdown days': liveDays,
+      'Demob B/D days': b.demobBDDays,
+      'Total breakdown days': liveDays,
+      'BR Number': b.brNumber,
+    };
+  });
   const wsBd = XLSX.utils.json_to_sheet(bdRows);
   XLSX.utils.book_append_sheet(wb, wsBd, 'BD');
 
@@ -940,4 +948,43 @@ export function exportDownListWorkbook(
   XLSX.utils.book_append_sheet(wb, ws, 'DOWN LIST');
   const monthLabel = MONTH_NAMES[filters.month].slice(0, 3).toUpperCase();
   XLSX.writeFile(wb, `SOHAR_DOWN_LIST_${monthLabel}_${filters.year}.xlsx`);
+}
+
+export interface BreakdownExportItem {
+  record: BreakdownRecord;
+  srNo: number;
+  liveDays: number;
+}
+
+export function exportBreakdownWorkbook(
+  items: BreakdownExportItem[],
+  summary: {
+    monthLabel: string;
+    statusFilter: string;
+  }
+): void {
+  const wb = XLSX.utils.book_new();
+  const rows = items.map(({ record: b, srNo, liveDays }) => ({
+    Sr: srNo,
+    'Fleet Code': b.fleetCode,
+    'Make / Model': b.makeModel,
+    Type: b.repairType,
+    'Repair Description': b.repairDescription,
+    'Date B/D': b.dateBD ? formatDisplayDate(b.dateBD) : '',
+    'Date In': b.dateIn ? formatDisplayDate(b.dateIn) : '',
+    Location: b.repairLocation,
+    Branch: b.branchPlant || '',
+    Status: b.status,
+    'Closed Date': b.bdClosedDate ? formatDisplayDate(b.bdClosedDate) : '',
+    Days: liveDays,
+    'BR No': b.brNumber || '',
+    Remarks: b.remarks || '',
+  }));
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+  XLSX.utils.book_append_sheet(wb, ws, 'BD');
+  const safeMonth = summary.monthLabel.replace(/[^a-zA-Z0-9]+/g, '_');
+  const safeStatus = summary.statusFilter.replace(/[^a-zA-Z0-9]+/g, '_');
+  const stamp = toISODate(new Date());
+  XLSX.writeFile(wb, `SOHAR_FLEETS_BD_${safeMonth}_${safeStatus}_${stamp}.xlsx`);
 }

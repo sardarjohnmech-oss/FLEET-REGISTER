@@ -179,9 +179,11 @@ export default function App() {
   const [filters, setFilters] = useState<GlobalFilters>(createDefaultFilters);
   const [docAlertFilter, setDocAlertFilter] =
     useState<DocumentAlertFilter>('ALL');
-  const [highlightedUnitId, setHighlightedUnitId] = useState<string | null>(
-    null
-  );
+  const [highlightedTarget, setHighlightedTarget] = useState<{
+    unitId: string;
+    docType?: DocumentType;
+    nonce: number;
+  } | null>(null);
   const [toast, setToast] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -410,7 +412,7 @@ export default function App() {
         lastImportedAt: new Date().toISOString(),
       }).workbook;
       await persistWorkbookAndSnapshot(nextWorkbook);
-      setHighlightedUnitId(null);
+      setHighlightedTarget(null);
       const fileLabel =
         files.length === 1 ? `"${files[0].name}"` : `${importedCount} files`;
       showToast(
@@ -596,13 +598,13 @@ export default function App() {
     } catch {
       setWorkbook((prev) => ({ ...prev }));
     }
-    setHighlightedUnitId(null);
+    setHighlightedTarget(null);
     showToast('success', 'Dashboard and all saved fleet tables refreshed.');
   };
 
-  const handleJumpToEditUnit = (unitId: string) => {
+  const handleJumpToEditUnit = (unitId: string, docType?: DocumentType) => {
     setDocAlertFilter('ALL');
-    setHighlightedUnitId(unitId);
+    setHighlightedTarget({ unitId, docType, nonce: Date.now() });
     setActiveTab('DOCUMENTS');
   };
 
@@ -664,8 +666,8 @@ export default function App() {
         .filter((d) => !idSet.has(d.id))
         .map((d, idx) => ({ ...d, slNo: idx + 1 })),
     }));
-    if (highlightedUnitId && idSet.has(highlightedUnitId)) {
-      setHighlightedUnitId(null);
+    if (highlightedTarget && idSet.has(highlightedTarget.unitId)) {
+      setHighlightedTarget(null);
     }
     showToast(
       'success',
@@ -886,8 +888,8 @@ export default function App() {
             data={workbook}
             filters={filters}
             alertFilter={docAlertFilter}
-            highlightedUnitId={highlightedUnitId}
-            onClearHighlight={() => setHighlightedUnitId(null)}
+            highlightedTarget={highlightedTarget}
+            onClearHighlight={() => setHighlightedTarget(null)}
             onUpdateDocumentDate={handleUpdateDocumentDate}
             onUpdateDocumentRecord={handleUpdateDocumentRecord}
             onAddDocumentUnit={handleAddDocumentUnit}

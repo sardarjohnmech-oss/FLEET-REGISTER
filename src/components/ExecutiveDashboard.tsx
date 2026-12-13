@@ -20,6 +20,7 @@ import {
   GlobalFilters,
 } from '../types/fleet';
 import {
+  computeBreakdownDays,
   formatCompactDate,
   formatDisplayDate,
   getMonthBoundaries,
@@ -64,7 +65,7 @@ interface ExecutiveDashboardProps {
   filters: GlobalFilters;
   onUpdateFilters: (next: GlobalFilters) => void;
   onNavigateTab: (tab: ActiveTab) => void;
-  onJumpToEditUnit: (unitId: string) => void;
+  onJumpToEditUnit: (unitId: string, docType?: DocumentType) => void;
 }
 
 export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
@@ -139,8 +140,12 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
     const avgActiveBDDays =
       activeBreakdowns.length > 0
         ? Math.round(
-            activeBreakdowns.reduce((sum, b) => sum + (b.totalBreakdownDays || 0), 0) /
-              activeBreakdowns.length
+            activeBreakdowns.reduce(
+              (sum, b) =>
+                sum +
+                computeBreakdownDays(b.dateBD, b.bdClosedDate, b.totalBreakdownDays),
+              0
+            ) / activeBreakdowns.length
           )
         : 0;
 
@@ -1217,7 +1222,10 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                       <td className="py-2 px-2 text-right whitespace-nowrap print:hidden">
                         <button
                           type="button"
-                          onClick={() => onJumpToEditUnit(item.unit.docRecord.id)}
+                          onClick={() =>
+                            onJumpToEditUnit(item.unit.docRecord.id, item.docType)
+                          }
+                          title={`Update ${item.docType} expiry cell for ${item.unit.docRecord.unitNumber !== 'NIL' ? item.unit.docRecord.unitNumber : item.unit.docRecord.regNo}`}
                           className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0284C7] hover:text-[#16A34A] cursor-pointer"
                         >
                           <Edit3 className="w-3 h-3" aria-hidden="true" />

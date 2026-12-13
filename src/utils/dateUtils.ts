@@ -204,6 +204,21 @@ export function calculateDaysInclusive(startISO: string, endISO: string): number
   return Math.floor((endMs - startMs) / 86400000) + 1;
 }
 
+export function computeBreakdownDays(
+  dateBD: string | undefined | null,
+  closedDate: string | undefined | null,
+  fallbackDays = 0,
+  todayISO = toISODate(new Date())
+): number {
+  const startIso = parseFleetDate(dateBD);
+  if (!startIso) return fallbackDays || 0;
+  const endIso = parseFleetDate(closedDate);
+  if (endIso) {
+    return calculateDaysInclusive(startIso, endIso);
+  }
+  return calculateDaysInclusive(startIso, todayISO);
+}
+
 export function addMonthsISODate(
   rawDate: string | undefined | null,
   months = 4
