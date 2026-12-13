@@ -23,7 +23,7 @@ export const PWAInstallButton: React.FC = () => {
       <button
         type="button"
         onClick={handleClick}
-        title="Install Sohar Fleets as a desktop or mobile app icon"
+        title="Install Fleet Register as a desktop or mobile app icon"
         className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold bg-white text-slate-900 border border-[#595959] hover:bg-slate-100 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
       >
         <MonitorSmartphone className="w-3.5 h-3.5" aria-hidden="true" />
@@ -44,7 +44,7 @@ export const PWAInstallButton: React.FC = () => {
               <div className="flex items-center gap-2.5">
                 <img
                   src="/pwa-192x192.png"
-                  alt="Sohar Fleets App Icon"
+                  alt="Fleet Register App Icon"
                   className="w-7 h-7 rounded"
                 />
                 <h2 id="pwa-install-guide-title" className="text-sm font-bold">
@@ -72,7 +72,7 @@ export const PWAInstallButton: React.FC = () => {
                   <li>
                     Click the <strong>Install</strong> icon on the right side of
                     the address bar, or open the browser menu and select{' '}
-                    <strong>Install Sohar Fleets</strong> (or{' '}
+                    <strong>Install Fleet Register</strong> (or{' '}
                     <strong>Cast, save, and share → Install page as app</strong>).
                   </li>
                   <li>

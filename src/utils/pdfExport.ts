@@ -1,7 +1,16 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { GlobalFilters, MatchingDocItem } from '../types/fleet';
-import { formatCompactDate, MONTH_NAMES } from './dateUtils';
+import {
+  DocumentType,
+  EnrichedDocumentUnit,
+  GlobalFilters,
+  MatchingDocItem,
+} from '../types/fleet';
+import {
+  classifyExpiryDate,
+  formatCompactDate,
+  MONTH_NAMES,
+} from './dateUtils';
 import { getBucketBadgeClasses } from './fleetEngine';
 
 export function exportMatchingRecordsPdf(
@@ -574,4 +583,219 @@ export function exportBreakdownPdf(
   const safeMonth = summary.monthLabel.replace(/[^a-zA-Z0-9]+/g, '_');
   const safeStatus = summary.statusFilter.replace(/[^a-zA-Z0-9]+/g, '_');
   doc.save(`SOHAR_FLEETS_BD_TRACKER_${safeMonth}_${safeStatus}.pdf`);
+}
+
+export function exportDownListPdf(
+  units: EnrichedDocumentUnit[],
+  filters: GlobalFilters,
+  displayMode: 'MATCHING STATUS ONLY' | 'ALL DOCUMENTS',
+  visibleDocTypes: readonly DocumentType[]
+): void {
+  const doc = new jsPDF({
+    orientation: 'landscape',
+    unit: 'mm',
+    format: 'a4',
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const monthName = MONTH_NAMES[filters.month];
+  const periodLabel = `${monthName} ${filters.year}`;
+
+  // Chrome Gold (#FFC000) Header Band
+  doc.setFillColor(255, 192, 0);
+  doc.rect(0, 0, pageWidth, 21.5, 'F');
+  doc.setFillColor(179, 134, 0);
+  doc.rect(0, 21.5, pageWidth, 1, 'F');
+
+  doc.setTextColor(15, 23, 42);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13);
+  doc.text('FLEET REGISTER — Down List / Compliance Action List', 10, 10);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  const filterParts = [
+    `Branch: ${filters.branch}`,
+    `Period: ${periodLabel}`,
+    `Status: ${filters.listStatus}`,
+    `Document: ${filters.documentType}`,
+    `Mode: ${displayMode === 'MATCHING STATUS ONLY' ? 'Matching Status Only' : 'All Documents'}`,
+  ];
+  if (filters.vendor !== 'ALL') filterParts.push(`Vendor: ${filters.vendor}`);
+  if (filters.equipmentType !== 'ALL') filterParts.push(`Type: ${filters.equipmentType}`);
+  if (filters.searchQuery.trim()) {
+    filterParts.push(`Search: "${filters.searchQuery.trim()}"`);
+  }
+  doc.text(filterParts.join('  |  '), 10, 16.5);
+
+  const generatedStamp = `Units: ${units.length}  |  Printed: ${formatCompactDate(
+    new Date().toISOString().slice(0, 10)
+  )}`;
+  doc.text(generatedStamp, pageWidth - 10, 10, { align: 'right' });
+
+  const isMeaningful = (val?: string) => {
+    const up = (val || '').trim().toUpperCase();
+    return Boolean(up && up !== '—' && up !== '*' && up !== '-' && up !== 'NIL');
+  };
+  const showBranch = units.length === 0 || units.some((u) => isMeaningful(u.resolvedBranch));
+  const showUnit = units.length === 0 || units.some((u) => isMeaningful(u.docRecord.unitNumber));
+  const showReg = units.length === 0 || units.some((u) => isMeaningful(u.docRecord.regNo));
+  const showVendor = units.length === 0 || units.some((u) => isMeaningful(u.resolvedVendor));
+
+  const fixedCols: Array<{
+    header: string;
+    cellWidth?: number;
+    halign?: 'left' | 'center' | 'right';
+    fontStyle?: 'bold' | 'normal';
+    getter: (u: EnrichedDocumentUnit, idx: number) => string;
+  }> = [
+    { header: 'SL#', cellWidth: 9, halign: 'center', getter: (_u, idx) => String(idx + 1) },
+    ...(showBranch
+      ? [{ header: 'BRANCH', cellWidth: 16, halign: 'center' as const, getter: (u: EnrichedDocumentUnit) => u.resolvedBranch }]
+      : []),
+    ...(showUnit
+      ? [{ header: 'UNIT NO', cellWidth: 17, fontStyle: 'bold' as const, getter: (u: EnrichedDocumentUnit) => u.docRecord.unitNumber }]
+      : []),
+    ...(showReg
+      ? [{ header: 'REG NO', cellWidth: 18, getter: (u: EnrichedDocumentUnit) => u.docRecord.regNo }]
+      : []),
+    {
+      header: 'DESCRIPTION',
+      cellWidth: visibleDocTypes.length > 7 ? 38 : 48,
+      getter: (u) => u.docRecord.description,
+    },
+    ...(showVendor
+      ? [{ header: 'VENDOR', cellWidth: visibleDocTypes.length > 7 ? 24 : 30, getter: (u: EnrichedDocumentUnit) => u.resolvedVendor }]
+      : []),
+  ];
+
+  const docColStartIndex = fixedCols.length;
+  const headers = [...fixedCols.map((c) => c.header), ...visibleDocTypes];
+  const cellBuckets: Array<Array<ReturnType<typeof classifyExpiryDate> | null>> = [];
+
+  const bodyRows = units.map((u, idx) => {
+    const rowBuckets: Array<ReturnType<typeof classifyExpiryDate> | null> = [];
+    const docCells = visibleDocTypes.map((dt) => {
+      const raw = u.docRecord.docs[dt];
+      const bucket = classifyExpiryDate(raw, filters.month, filters.year);
+      if (displayMode === 'MATCHING STATUS ONLY') {
+        const matchesDoc =
+          filters.documentType === 'ALL' || filters.documentType === dt;
+        const isMatch =
+          bucket !== null && matchesDoc && bucket === filters.listStatus;
+        rowBuckets.push(isMatch ? bucket : null);
+        return isMatch ? formatCompactDate(raw) : '*';
+      }
+      rowBuckets.push(bucket);
+      return bucket ? formatCompactDate(raw) : raw || '*';
+    });
+    cellBuckets.push(rowBuckets);
+    return [...fixedCols.map((c) => c.getter(u, idx)), ...docCells];
+  });
+
+  const colCount = headers.length;
+  const compactFont = colCount > 13 ? 6.5 : colCount > 10 ? 7.2 : 7.8;
+
+  const columnStyles: Record<number, { cellWidth?: number; halign?: 'left' | 'center' | 'right'; fontStyle?: 'bold' | 'normal' }> = {};
+  fixedCols.forEach((c, i) => {
+    columnStyles[i] = {
+      ...(c.cellWidth ? { cellWidth: c.cellWidth } : {}),
+      ...(c.halign ? { halign: c.halign } : {}),
+      ...(c.fontStyle ? { fontStyle: c.fontStyle } : {}),
+    };
+  });
+  for (let i = docColStartIndex; i < colCount; i++) {
+    columnStyles[i] = { halign: 'center' };
+  }
+
+  autoTable(doc, {
+    startY: 26,
+    margin: { left: 10, right: 10, bottom: 14 },
+    head: [headers],
+    body:
+      bodyRows.length > 0
+        ? bodyRows
+        : [
+            [
+              {
+                content: 'No units match the selected Down List criteria.',
+                colSpan: headers.length,
+                styles: { halign: 'center', textColor: [100, 116, 139] },
+              },
+            ],
+          ],
+    theme: 'grid',
+    styles: {
+      font: 'helvetica',
+      fontSize: compactFont,
+      cellPadding: 1.5,
+      textColor: [15, 23, 42],
+      lineColor: [226, 232, 240],
+      lineWidth: 0.2,
+      overflow: 'linebreak',
+    },
+    headStyles: {
+      fillColor: [128, 128, 128],
+      textColor: [255, 255, 255],
+      fontStyle: 'bold',
+      fontSize: compactFont,
+      halign: 'left',
+    },
+    alternateRowStyles: {
+      fillColor: [248, 250, 252],
+    },
+    columnStyles,
+    didParseCell(data) {
+      if (data.section === 'head' && data.column.index >= docColStartIndex) {
+        data.cell.styles.halign = 'center';
+      }
+      if (
+        data.section === 'body' &&
+        data.column.index >= docColStartIndex &&
+        units.length > 0
+      ) {
+        const bucket =
+          cellBuckets[data.row.index]?.[data.column.index - docColStartIndex];
+        if (!bucket) {
+          data.cell.styles.textColor = [148, 163, 184];
+          return;
+        }
+        data.cell.styles.fontStyle = 'bold';
+        if (bucket === 'Expired before month') {
+          data.cell.styles.textColor = [220, 38, 38];
+          data.cell.styles.fillColor = [254, 242, 242];
+        } else if (bucket === 'Expiring in month') {
+          data.cell.styles.textColor = [217, 119, 6];
+          data.cell.styles.fillColor = [255, 251, 235];
+        } else if (bucket === 'Expiring next month') {
+          data.cell.styles.textColor = [37, 99, 235];
+          data.cell.styles.fillColor = [239, 246, 255];
+        } else if (bucket === 'Valid later') {
+          data.cell.styles.textColor = [22, 163, 74];
+          data.cell.styles.fillColor = [240, 253, 244];
+        }
+      }
+    },
+    didDrawPage(data) {
+      const pageCount = doc.getNumberOfPages();
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(
+        `SOHAR FLEETS · Down List · ${periodLabel} · ${filters.listStatus}`,
+        10,
+        pageHeight - 6
+      );
+      doc.text(
+        `Page ${data.pageNumber} of ${pageCount}`,
+        pageWidth - 10,
+        pageHeight - 6,
+        { align: 'right' }
+      );
+    },
+  });
+
+  const safeMonth = monthName.slice(0, 3).toUpperCase();
+  const safeStatus = filters.listStatus.replace(/[^a-zA-Z0-9]+/g, '_');
+  doc.save(`SOHAR_DOWN_LIST_${safeMonth}_${filters.year}_${safeStatus}.pdf`);
 }

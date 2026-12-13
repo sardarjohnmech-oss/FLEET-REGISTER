@@ -139,6 +139,8 @@ export interface FleetWorkbookData {
   listsSheet?: Record<string, string[]>;
   sourceFileName?: string;
   lastImportedAt?: string;
+  pmSyncDisabled?: boolean;
+  suppressedPmUnits?: string[];
 }
 
 export interface GlobalFilters {
@@ -158,7 +160,8 @@ export type ActiveTab =
   | 'DOCUMENTS'
   | 'MASTER'
   | 'PM SERVICE'
-  | 'BD';
+  | 'BD'
+  | 'BD & PM DELETE';
 
 export interface EnrichedDocumentUnit {
   docRecord: DocumentRecord;

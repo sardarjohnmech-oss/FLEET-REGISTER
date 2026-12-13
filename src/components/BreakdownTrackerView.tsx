@@ -30,7 +30,10 @@ import {
   toISODate,
 } from '../utils/dateUtils';
 import { exportBreakdownWorkbook } from '../utils/excelSync';
-import { sanitizeBranchValue } from '../utils/fleetEngine';
+import {
+  buildUnitBranchMap,
+  resolveBreakdownBranch,
+} from '../utils/fleetEngine';
 import { exportBreakdownPdf } from '../utils/pdfExport';
 
 interface BreakdownTrackerViewProps {
@@ -201,17 +204,19 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
     return map;
   }, [data.breakdowns, todayISO]);
 
+  const unitBranchMap = useMemo(() => buildUnitBranchMap(data), [data]);
+
+  const branchScopedBreakdowns = useMemo(() => {
+    if (!filters.branch || filters.branch === 'ALL') return data.breakdowns;
+    const selectedBranch = filters.branch.trim().toUpperCase();
+    return data.breakdowns.filter(
+      (b) => resolveBreakdownBranch(b, unitBranchMap).toUpperCase() === selectedBranch
+    );
+  }, [data.breakdowns, filters.branch, unitBranchMap]);
+
   const globalFilteredBreakdowns = useMemo(() => {
     const q = filters.searchQuery.trim().toLowerCase();
-    return data.breakdowns.filter((b) => {
-      if (
-        filters.branch &&
-        filters.branch !== 'ALL' &&
-        sanitizeBranchValue(b.branchPlant).toUpperCase() !==
-          filters.branch.trim().toUpperCase()
-      ) {
-        return false;
-      }
+    return branchScopedBreakdowns.filter((b) => {
       if (statusFilter !== 'ALL' && b.status !== statusFilter) return false;
       if (
         locationFilter !== 'ALL' &&
@@ -235,8 +240,7 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
       return true;
     });
   }, [
-    data.breakdowns,
-    filters.branch,
+    branchScopedBreakdowns,
     statusFilter,
     locationFilter,
     monthFilter,
@@ -367,26 +371,26 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
   };
 
   const kpis = useMemo(() => {
-    const activeUP = data.breakdowns.filter((b) => b.status === 'UP').length;
-    const completedWC = data.breakdowns.filter((b) => b.status === 'WC').length;
-    const totalDays = data.breakdowns.reduce(
+    const activeUP = branchScopedBreakdowns.filter((b) => b.status === 'UP').length;
+    const completedWC = branchScopedBreakdowns.filter((b) => b.status === 'WC').length;
+    const totalDays = branchScopedBreakdowns.reduce(
       (sum, b) => sum + (daysById.get(b.id) ?? 0),
       0
     );
     const avgDays =
-      data.breakdowns.length > 0
-        ? (totalDays / data.breakdowns.length).toFixed(1)
+      branchScopedBreakdowns.length > 0
+        ? (totalDays / branchScopedBreakdowns.length).toFixed(1)
         : '0.0';
     return { activeUP, completedWC, avgDays };
-  }, [data.breakdowns, daysById]);
+  }, [branchScopedBreakdowns, daysById]);
 
   const uniqueLocations = useMemo(() => {
     const set = new Set<string>(['GHALA', 'SOHAR', 'SALALAH']);
-    data.breakdowns.forEach((b) => {
+    branchScopedBreakdowns.forEach((b) => {
       if (b.repairLocation.trim()) set.add(b.repairLocation.trim().toUpperCase());
     });
     return Array.from(set);
-  }, [data.breakdowns]);
+  }, [branchScopedBreakdowns]);
 
   const openAddModal = () => {
     setSelectedBd(null);
@@ -397,7 +401,7 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
     setDateBD(toISODate(new Date()));
     setDateIn('');
     setRepairLocation('SOHAR');
-    setBranchPlant('PLS00015');
+    setBranchPlant(filters.branch !== 'ALL' ? filters.branch : 'PLS00015');
     setRemarks('UNDER PROGRESS');
     setDemobDays(0);
     setBrNumber('');
@@ -554,7 +558,7 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
             {kpis.avgDays}
           </div>
           <div className="mt-1 text-xs text-slate-500">
-            Mean downtime across {data.breakdowns.length} logged repairs
+            Mean downtime across {branchScopedBreakdowns.length} logged repairs
           </div>
         </div>
       </div>
@@ -566,7 +570,7 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
             STS P&amp;E Daily Breakdown Tracker (BD)
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Showing {filteredBreakdowns.length} of {data.breakdowns.length} breakdown tickets ·{' '}
+            Showing {filteredBreakdowns.length} of {branchScopedBreakdowns.length} breakdown tickets ·{' '}
             {monthLabel} · Track MIN, MJR, and Accident repairs across GHALA and SOHAR workshops
           </p>
         </div>

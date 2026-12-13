@@ -21,10 +21,10 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'SOHAR FLEETS (PLS00015) – Fleet Dashboard',
-          short_name: 'Sohar Fleets',
+          name: 'Fleet Register',
+          short_name: 'Fleet Register',
           description:
-            'Document expiry, PM service, and daily breakdown management for Sohar Fleets (PLS00015).',
+            'Fleet Register – Document expiry, PM service, and daily breakdown management.',
           theme_color: '#0F5132',
           background_color: '#F8FAFC',
           display: 'standalone',

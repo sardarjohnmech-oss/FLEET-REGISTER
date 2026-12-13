@@ -20,6 +20,7 @@ const TAB_TITLES: Record<ActiveTab, string> = {
   MASTER: 'Master Fleet List',
   'PM SERVICE': 'PM Service Schedule',
   BD: 'Daily Breakdown Tracker',
+  'BD & PM DELETE': 'BD & PM Data Delete Manager',
 };
 
 export const TopNavHeader: React.FC<TopNavHeaderProps> = ({

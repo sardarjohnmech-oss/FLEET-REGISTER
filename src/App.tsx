@@ -20,11 +20,14 @@ import {
   parsePMServiceItems,
 } from './utils/excelSync';
 import {
+  buildUnitBranchMap,
   computeDashboardMetrics,
   getUniqueBranches,
   getUniqueEquipmentTypes,
   getUniqueVendors,
   normalizeEquipmentStatus,
+  resolveBreakdownBranch,
+  resolvePMBranch,
   sanitizeBranchValue,
 } from './utils/fleetEngine';
 import {
@@ -56,6 +59,7 @@ import { DocumentRegisterEditor } from './components/DocumentRegisterEditor';
 import { MasterFleetView } from './components/MasterFleetView';
 import { PMServiceView } from './components/PMServiceView';
 import { BreakdownTrackerView } from './components/BreakdownTrackerView';
+import { BDPMDeleteManagerView } from './components/BDPMDeleteManagerView';
 import { OfflineIndicator } from './components/PWAInstallButton';
 
 const STORAGE_ACTIVE_KEY = 'sohar_fleets_active_workbook_v1';
@@ -310,12 +314,34 @@ export default function App() {
 
   const sidebarCounts = useMemo(() => {
     const computed = computeDashboardMetrics(workbook, filters);
+    const unitBranchMap = buildUnitBranchMap(workbook);
+    const selectedBranch =
+      filters.branch && filters.branch !== 'ALL'
+        ? filters.branch.trim().toUpperCase()
+        : '';
+
+    const branchPMs = selectedBranch
+      ? workbook.pmServices.filter(
+          (p) =>
+            resolvePMBranch(p, unitBranchMap).toUpperCase() === selectedBranch
+        )
+      : workbook.pmServices;
+
+    const branchBDs = selectedBranch
+      ? workbook.breakdowns.filter(
+          (b) =>
+            resolveBreakdownBranch(b, unitBranchMap).toUpperCase() ===
+            selectedBranch
+        )
+      : workbook.breakdowns;
+
     return {
       downListUnits: computed.downListUnits.length,
       documents: workbook.documents.length,
       masterUnits: workbook.masterList.length,
-      pendingPM: workbook.pmServices.filter((p) => p.status === 'PENDING').length,
-      activeBD: workbook.breakdowns.filter((b) => b.status === 'UP').length,
+      pendingPM: branchPMs.filter((p) => p.status === 'PENDING').length,
+      activeBD: branchBDs.filter((b) => b.status === 'UP').length,
+      bdAndPmTotal: branchBDs.length + branchPMs.length,
     };
   }, [workbook, filters]);
 
@@ -511,9 +537,21 @@ export default function App() {
         return;
       }
 
+      const importedUnits = new Set(
+        currentPm
+          .map((p) => (p.unitNumber || '').trim().toUpperCase())
+          .filter(Boolean)
+      );
+      const remainingSuppressed = (
+        workbookRef.current.suppressedPmUnits || []
+      ).filter((u) => !importedUnits.has(u.trim().toUpperCase()));
+
       const nextWorkbook = syncSTSFleetsToPMServices({
         ...workbookRef.current,
         pmServices: currentPm,
+        pmSyncDisabled: false,
+        suppressedPmUnits:
+          remainingSuppressed.length > 0 ? remainingSuppressed : undefined,
         sourceFileName: lastFileName,
         lastImportedAt: new Date().toISOString(),
       }).workbook;
@@ -709,8 +747,15 @@ export default function App() {
     applyWorkbookEdit((prev) => {
       const nextSl =
         prev.pmServices.reduce((max, p) => Math.max(max, p.slNo), 0) + 1;
+      const unitUpper = (pm.unitNumber || '').trim().toUpperCase();
+      const nextSuppressed = (prev.suppressedPmUnits || []).filter(
+        (u) => u.trim().toUpperCase() !== unitUpper
+      );
       return {
         ...prev,
+        pmSyncDisabled: false,
+        suppressedPmUnits:
+          nextSuppressed.length > 0 ? nextSuppressed : undefined,
         pmServices: [
           { ...pm, id: `pm-${Date.now()}`, slNo: nextSl },
           ...prev.pmServices,
@@ -718,6 +763,46 @@ export default function App() {
       };
     });
     showToast('success', `Added PM schedule for ${pm.unitNumber}.`);
+  };
+
+  const handleDeletePMServices = (pmIds: string[]) => {
+    if (pmIds.length === 0) return;
+    const idSet = new Set(pmIds);
+    applyWorkbookEdit((prev) => {
+      const deletedUnits = prev.pmServices
+        .filter((p) => idSet.has(p.id))
+        .map((p) => (p.unitNumber || '').trim().toUpperCase())
+        .filter(Boolean);
+      const mergedSuppressed = Array.from(
+        new Set([...(prev.suppressedPmUnits || []), ...deletedUnits])
+      );
+      return {
+        ...prev,
+        suppressedPmUnits:
+          mergedSuppressed.length > 0 ? mergedSuppressed : undefined,
+        pmServices: prev.pmServices
+          .filter((p) => !idSet.has(p.id))
+          .map((p, idx) => ({ ...p, slNo: idx + 1 })),
+      };
+    });
+    showToast(
+      'success',
+      pmIds.length === 1
+        ? 'Deleted 1 PM Service record.'
+        : `Deleted ${pmIds.length} selected PM Service records.`
+    );
+  };
+
+  const handleDeleteAllPMServices = () => {
+    const count = workbookRef.current.pmServices.length;
+    if (count === 0) return;
+    applyWorkbookEdit((prev) => ({
+      ...prev,
+      pmSyncDisabled: true,
+      suppressedPmUnits: undefined,
+      pmServices: [],
+    }));
+    showToast('success', `Deleted all ${count} PM Service Schedule records.`);
   };
 
   const handleUpdateMasterUnit = (
@@ -790,6 +875,50 @@ export default function App() {
         b.id === id ? { ...b, ...patch } : b
       ),
     }));
+  };
+
+  const handleDeleteBreakdowns = (bdIds: string[]) => {
+    if (bdIds.length === 0) return;
+    const idSet = new Set(bdIds);
+    applyWorkbookEdit((prev) => ({
+      ...prev,
+      breakdowns: prev.breakdowns
+        .filter((b) => !idSet.has(b.id))
+        .map((b, idx) => ({ ...b, srNo: idx + 1 })),
+    }));
+    showToast(
+      'success',
+      bdIds.length === 1
+        ? 'Deleted 1 Breakdown (BD) record.'
+        : `Deleted ${bdIds.length} selected Breakdown (BD) records.`
+    );
+  };
+
+  const handleDeleteAllBreakdowns = () => {
+    const count = workbookRef.current.breakdowns.length;
+    if (count === 0) return;
+    applyWorkbookEdit((prev) => ({
+      ...prev,
+      breakdowns: [],
+    }));
+    showToast('success', `Deleted all ${count} Daily Breakdown (BD) records.`);
+  };
+
+  const handleDeleteAllBDAndPM = () => {
+    const bdCount = workbookRef.current.breakdowns.length;
+    const pmCount = workbookRef.current.pmServices.length;
+    if (bdCount === 0 && pmCount === 0) return;
+    applyWorkbookEdit((prev) => ({
+      ...prev,
+      breakdowns: [],
+      pmServices: [],
+      pmSyncDisabled: true,
+      suppressedPmUnits: undefined,
+    }));
+    showToast(
+      'success',
+      `Deleted all ${bdCount} Breakdown (BD) and ${pmCount} PM Service records.`
+    );
   };
 
   return (
@@ -925,6 +1054,18 @@ export default function App() {
             filters={filters}
             onAddBreakdown={handleAddBreakdown}
             onUpdateBreakdown={handleUpdateBreakdown}
+          />
+        )}
+
+        {activeTab === 'BD & PM DELETE' && (
+          <BDPMDeleteManagerView
+            data={workbook}
+            filters={filters}
+            onDeleteBreakdowns={handleDeleteBreakdowns}
+            onDeleteAllBreakdowns={handleDeleteAllBreakdowns}
+            onDeletePMServices={handleDeletePMServices}
+            onDeleteAllPMServices={handleDeleteAllPMServices}
+            onDeleteAllBDAndPM={handleDeleteAllBDAndPM}
           />
         )}
       </main>

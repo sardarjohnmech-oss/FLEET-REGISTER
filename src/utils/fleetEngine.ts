@@ -296,11 +296,55 @@ function isValidBranchToken(val: string | undefined | null): string | null {
   return cleaned ? cleaned.toUpperCase() : null;
 }
 
+export function buildUnitBranchMap(data: FleetWorkbookData): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const d of data.documents) {
+    const br = sanitizeBranchValue(d.branch);
+    if (!br) continue;
+    const uKey = (d.unitNumber || '').trim().toUpperCase();
+    const rKey = (d.regNo || '').trim().toUpperCase();
+    if (uKey && uKey !== 'NIL') map.set(uKey, br);
+    if (rKey && rKey !== 'NIL' && !map.has(rKey)) map.set(rKey, br);
+  }
+  for (const m of data.masterList) {
+    const br = sanitizeBranchValue(m.branchPlant);
+    if (!br) continue;
+    const k1 = (m.fleetNo || '').trim().toUpperCase();
+    const k2 = (m.unitNumber || '').trim().toUpperCase();
+    const k3 = (m.regNo || '').trim().toUpperCase();
+    if (k1 && k1 !== 'NIL') map.set(k1, br);
+    if (k2 && k2 !== 'NIL') map.set(k2, br);
+    if (k3 && k3 !== 'NIL' && !map.has(k3)) map.set(k3, br);
+  }
+  return map;
+}
+
+export function resolvePMBranch(
+  pm: { branch?: string; unitNumber: string },
+  unitBranchMap: Map<string, string>
+): string {
+  const direct = sanitizeBranchValue(pm.branch);
+  if (direct) return direct;
+  const key = (pm.unitNumber || '').trim().toUpperCase();
+  return (key && key !== 'NIL' ? unitBranchMap.get(key) : undefined) || '';
+}
+
+export function resolveBreakdownBranch(
+  bd: { branchPlant?: string; fleetCode: string },
+  unitBranchMap: Map<string, string>
+): string {
+  const direct = sanitizeBranchValue(bd.branchPlant);
+  if (direct) return direct;
+  const key = (bd.fleetCode || '').trim().toUpperCase();
+  return (key && key !== 'NIL' ? unitBranchMap.get(key) : undefined) || '';
+}
+
 export function getUniqueBranches(
   data: FleetWorkbookData,
   activeTab?: string
 ): string[] {
   const set = new Set<string>();
+  const unitBranchMap = buildUnitBranchMap(data);
 
   const addMasterBranches = () => {
     for (const m of data.masterList) {
@@ -326,32 +370,15 @@ export function getUniqueBranches(
   };
 
   const addPMBranches = () => {
-    const unitMap = new Map<string, string>();
-    for (const d of data.documents) {
-      const key = (d.unitNumber || '').trim().toUpperCase();
-      const br = isValidBranchToken(d.branch);
-      if (key && key !== 'NIL' && br) unitMap.set(key, br);
-    }
-    for (const m of data.masterList) {
-      const br = isValidBranchToken(m.branchPlant);
-      if (!br) continue;
-      const k1 = (m.fleetNo || '').trim().toUpperCase();
-      const k2 = (m.unitNumber || '').trim().toUpperCase();
-      if (k1 && k1 !== 'NIL') unitMap.set(k1, br);
-      if (k2 && k2 !== 'NIL') unitMap.set(k2, br);
-    }
     for (const pm of data.pmServices) {
-      const br =
-        isValidBranchToken(pm.branch) ||
-        unitMap.get((pm.unitNumber || '').trim().toUpperCase()) ||
-        null;
+      const br = isValidBranchToken(resolvePMBranch(pm, unitBranchMap));
       if (br) set.add(br);
     }
   };
 
   const addBreakdownBranches = () => {
     for (const b of data.breakdowns) {
-      const br = isValidBranchToken(b.branchPlant);
+      const br = isValidBranchToken(resolveBreakdownBranch(b, unitBranchMap));
       if (br) set.add(br);
     }
   };
@@ -366,6 +393,9 @@ export function getUniqueBranches(
     addBreakdownBranches();
   } else if (activeTab === 'DOWN LIST') {
     addDocumentBranches();
+  } else if (activeTab === 'BD & PM DELETE') {
+    addPMBranches();
+    addBreakdownBranches();
   } else {
     addMasterBranches();
     addDocumentBranches();

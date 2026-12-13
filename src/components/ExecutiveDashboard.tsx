@@ -27,10 +27,12 @@ import {
   MONTH_NAMES,
 } from '../utils/dateUtils';
 import {
+  buildUnitBranchMap,
   computeDashboardMetrics,
   computeDescriptionBreakdown,
   getBucketBadgeClasses,
-  sanitizeBranchValue,
+  resolveBreakdownBranch,
+  resolvePMBranch,
 } from '../utils/fleetEngine';
 import { exportMatchingRecordsPdf } from '../utils/pdfExport';
 
@@ -119,19 +121,34 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
     });
   };
 
+  const unitBranchMap = useMemo(() => buildUnitBranchMap(data), [data]);
+
   // Live Breakdown & Pending PM Service Chart / Notification metrics
   const maintenanceStats = useMemo(() => {
-    const branchFilteredBD = data.breakdowns.filter((b) => {
-      if (!filters.branch || filters.branch === 'ALL') return true;
-      return (
-        sanitizeBranchValue(b.branchPlant).toUpperCase() ===
-        filters.branch.trim().toUpperCase()
-      );
-    });
+    const selectedBranch =
+      filters.branch && filters.branch !== 'ALL'
+        ? filters.branch.trim().toUpperCase()
+        : '';
+
+    const branchFilteredBD = selectedBranch
+      ? data.breakdowns.filter(
+          (b) =>
+            resolveBreakdownBranch(b, unitBranchMap).toUpperCase() ===
+            selectedBranch
+        )
+      : data.breakdowns;
+
+    const branchFilteredPM = selectedBranch
+      ? data.pmServices.filter(
+          (p) =>
+            resolvePMBranch(p, unitBranchMap).toUpperCase() === selectedBranch
+        )
+      : data.pmServices;
+
     const activeBreakdowns = branchFilteredBD.filter((b) => b.status === 'UP');
     const completedBreakdowns = branchFilteredBD.filter((b) => b.status === 'WC');
-    const pendingPMs = data.pmServices.filter((p) => p.status === 'PENDING');
-    const completedPMs = data.pmServices.filter((p) => p.status === 'COMPLETED');
+    const pendingPMs = branchFilteredPM.filter((p) => p.status === 'PENDING');
+    const completedPMs = branchFilteredPM.filter((p) => p.status === 'COMPLETED');
 
     const activeBDPeek = activeBreakdowns
       .slice(0, 2)
@@ -168,7 +185,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       totalBDCount: branchFilteredBD.length,
       pendingPMCount: pendingPMs.length,
       completedPMCount: completedPMs.length,
-      totalPMCount: data.pmServices.length,
+      totalPMCount: branchFilteredPM.length,
       totalOpenAlerts: activeBreakdowns.length + pendingPMs.length,
       activeBDPeek,
       avgActiveBDDays,
@@ -176,7 +193,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       nextPMDate: nextPM?.nextPmDate || '',
       maxChartVal,
     };
-  }, [data.breakdowns, data.pmServices, filters.branch]);
+  }, [data.breakdowns, data.pmServices, filters.branch, unitBranchMap]);
 
   const monthHeading = `${MONTH_NAMES[filters.month]} ${filters.year}`;
   const shortMonthHeading = `${MONTH_NAMES[filters.month].slice(0, 3)} ${filters.year}`;
@@ -802,6 +819,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                   </h3>
                   <p className="text-[11px] text-slate-500">
                     Active workshop breakdowns (UP) and scheduled PM service backlog
+                    {filters.branch !== 'ALL' ? ` · Branch: ${filters.branch}` : ''}
                   </p>
                 </div>
                 <span

@@ -914,21 +914,46 @@ export function exportFullWorkbook(data: FleetWorkbookData): void {
 export function exportDownListWorkbook(
   units: EnrichedDocumentUnit[],
   filters: GlobalFilters,
-  displayMode: 'MATCHING STATUS ONLY' | 'ALL DOCUMENTS'
+  displayMode: 'MATCHING STATUS ONLY' | 'ALL DOCUMENTS',
+  visibleDocTypes?: readonly DocumentType[]
 ): void {
   const wb = XLSX.utils.book_new();
+  const activeDocTypes =
+    visibleDocTypes && visibleDocTypes.length > 0
+      ? visibleDocTypes
+      : DOCUMENT_TYPES.filter((dt) =>
+          units.some((u) => {
+            const raw = (u.docRecord.docs[dt] || '').trim();
+            const bucket = classifyExpiryDate(raw, filters.month, filters.year);
+            if (displayMode === 'MATCHING STATUS ONLY') {
+              const matchesDoc =
+                filters.documentType === 'ALL' || filters.documentType === dt;
+              return bucket !== null && matchesDoc && bucket === filters.listStatus;
+            }
+            return bucket !== null || raw.toUpperCase() === 'AV';
+          })
+        );
+
+  const isMeaningful = (val?: string) => {
+    const up = (val || '').trim().toUpperCase();
+    return Boolean(up && up !== '—' && up !== '*' && up !== '-' && up !== 'NIL');
+  };
+  const showBranch = units.length === 0 || units.some((u) => isMeaningful(u.resolvedBranch));
+  const showUnit = units.length === 0 || units.some((u) => isMeaningful(u.docRecord.unitNumber));
+  const showReg = units.length === 0 || units.some((u) => isMeaningful(u.docRecord.regNo));
+  const showVendor = units.length === 0 || units.some((u) => isMeaningful(u.resolvedVendor));
+
   const rows = units.map((u, idx) => {
     const row: Record<string, string | number> = {
       'SL#': idx + 1,
-      BRANCH: u.resolvedBranch,
-      'UNIT NO': u.docRecord.unitNumber,
-      'REG NO': u.docRecord.regNo,
-      CATEGORY: u.resolvedCategory,
-      DESCRIPTION: u.docRecord.description,
-      VENDOR: u.resolvedVendor,
     };
+    if (showBranch) row.BRANCH = u.resolvedBranch;
+    if (showUnit) row['UNIT NO'] = u.docRecord.unitNumber;
+    if (showReg) row['REG NO'] = u.docRecord.regNo;
+    row.DESCRIPTION = u.docRecord.description;
+    if (showVendor) row.VENDOR = u.resolvedVendor;
 
-    for (const dt of DOCUMENT_TYPES) {
+    for (const dt of activeDocTypes) {
       const val = u.docRecord.docs[dt];
       const bucket = classifyExpiryDate(val, filters.month, filters.year);
       if (displayMode === 'MATCHING STATUS ONLY') {

@@ -582,13 +582,25 @@ export function mergeWorkbookPayload(
     };
   }
 
-  const pmRes = payload.pmServices
-    ? mergePMServiceItems(existing.pmServices, payload.pmServices)
+  const hasExplicitPm = Boolean(payload.pmServices && payload.pmServices.length > 0);
+  const pmRes = hasExplicitPm
+    ? mergePMServiceItems(existing.pmServices, payload.pmServices!)
     : { records: existing.pmServices, stats: { added: 0, updated: 0 } };
 
   const bdRes = payload.breakdowns
     ? mergeBreakdownItems(existing.breakdowns, payload.breakdowns)
     : { records: existing.breakdowns, stats: { added: 0, updated: 0 } };
+
+  const importedPmUnits = hasExplicitPm
+    ? new Set(
+        payload.pmServices!
+          .map((item) => norm(item.record.unitNumber))
+          .filter(Boolean)
+      )
+    : new Set<string>();
+  const remainingSuppressed = (existing.suppressedPmUnits || []).filter(
+    (u) => !importedPmUnits.has(norm(u))
+  );
 
   const baseWorkbook: FleetWorkbookData = {
     masterList: nextMaster,
@@ -598,6 +610,9 @@ export function mergeWorkbookPayload(
     listsSheet: payload.listsSheet || existing.listsSheet,
     sourceFileName: payload.sourceFileName || existing.sourceFileName,
     lastImportedAt: new Date().toISOString(),
+    pmSyncDisabled: hasExplicitPm ? false : existing.pmSyncDisabled,
+    suppressedPmUnits:
+      remainingSuppressed.length > 0 ? remainingSuppressed : undefined,
   };
 
   const stsSync = syncSTSFleetsToPMServices(baseWorkbook);
@@ -626,6 +641,13 @@ export function mergeWorkbookPayload(
 export function syncSTSFleetsToPMServices(
   workbook: FleetWorkbookData
 ): { workbook: FleetWorkbookData; added: number; updated: number } {
+  if (workbook.pmSyncDisabled) {
+    return { workbook, added: 0, updated: 0 };
+  }
+
+  const suppressedSet = new Set(
+    (workbook.suppressedPmUnits || []).map((u) => norm(u)).filter(Boolean)
+  );
   const pmItems: ImportMergeItem<PMServiceRecord>[] = [];
   const seenUnits = new Set<string>();
 
@@ -662,7 +684,9 @@ export function syncSTSFleetsToPMServices(
       : isMeaningfulId(m.regNo)
         ? m.regNo.trim().toUpperCase()
         : '';
-    if (!unitNumber || seenUnits.has(unitNumber)) continue;
+    if (!unitNumber || seenUnits.has(unitNumber) || suppressedSet.has(unitNumber)) {
+      continue;
+    }
     seenUnits.add(unitNumber);
 
     const provided = new Set<string>();
@@ -700,7 +724,9 @@ export function syncSTSFleetsToPMServices(
       : isMeaningfulId(d.regNo)
         ? d.regNo.trim().toUpperCase()
         : '';
-    if (!unitNumber || seenUnits.has(unitNumber)) continue;
+    if (!unitNumber || seenUnits.has(unitNumber) || suppressedSet.has(unitNumber)) {
+      continue;
+    }
     seenUnits.add(unitNumber);
 
     const provided = new Set<string>();
