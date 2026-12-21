@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Download, Menu, RefreshCw, RotateCcw, Upload } from 'lucide-react';
+import { Download, Menu, RefreshCw, Upload } from 'lucide-react';
 import { ActiveTab } from '../types/fleet';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -9,8 +9,6 @@ interface TopNavHeaderProps {
   onImportExcel: (files: File[]) => void;
   onExportExcel: () => void;
   onRefresh: () => void;
-  onResetData: () => void;
-  hasUploadedSource: boolean;
 }
 
 const TAB_TITLES: Record<ActiveTab, string> = {
@@ -29,8 +27,6 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   onImportExcel,
   onExportExcel,
   onRefresh,
-  onResetData,
-  hasUploadedSource,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isSpinning, setIsSpinning] = useState(false);
@@ -125,21 +121,6 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             <span className="sm:hidden">Export</span>
           </button>
           <PWAInstallButton />
-          <button
-            type="button"
-            onClick={onResetData}
-            title={
-              hasUploadedSource
-                ? 'Reset to Uploaded File'
-                : 'Reset to Sample Workbook'
-            }
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-white/15 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="hidden xl:inline">
-              {hasUploadedSource ? 'Reset to File' : 'Reset'}
-            </span>
-          </button>
         </div>
       </div>
     </header>

@@ -42,9 +42,7 @@ import {
 import { addMonthsISODate } from './utils/dateUtils';
 import {
   loadActiveWorkbookFromIDB,
-  loadUploadedSnapshotFromIDB,
   saveActiveWorkbookToIDB,
-  saveUploadedSnapshotToIDB,
 } from './utils/fleetStorage';
 import { SidebarNav } from './components/SidebarNav';
 import { TopNavHeader } from './components/TopNavHeader';
@@ -63,7 +61,6 @@ import { BDPMDeleteManagerView } from './components/BDPMDeleteManagerView';
 import { OfflineIndicator } from './components/PWAInstallButton';
 
 const STORAGE_ACTIVE_KEY = 'sohar_fleets_active_workbook_v1';
-const STORAGE_UPLOADED_KEY = 'sohar_fleets_uploaded_snapshot_v1';
 
 function createDefaultFilters(): GlobalFilters {
   const now = new Date();
@@ -164,19 +161,8 @@ function loadInitialWorkbook(): FleetWorkbookData {
   return syncSTSFleetsToPMServices(INITIAL_SAMPLE_WORKBOOK).workbook;
 }
 
-function hasSavedUploadSnapshot(): boolean {
-  try {
-    return Boolean(localStorage.getItem(STORAGE_UPLOADED_KEY));
-  } catch {
-    return false;
-  }
-}
-
 export default function App() {
   const [workbook, setWorkbook] = useState<FleetWorkbookData>(loadInitialWorkbook);
-  const [hasUploadedSource, setHasUploadedSource] = useState<boolean>(
-    hasSavedUploadSnapshot
-  );
   const [activeTab, setActiveTab] = useState<ActiveTab>('DASHBOARD');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -198,26 +184,13 @@ export default function App() {
   const hasUserMutatedRef = useRef(false);
   const idbHydratedRef = useRef(false);
 
-  // Hydrate full workbook & uploaded snapshot from IndexedDB on startup
+  // Hydrate full active workbook from IndexedDB on startup
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const [idbActive, idbUploaded] = await Promise.all([
-          loadActiveWorkbookFromIDB(),
-          loadUploadedSnapshotFromIDB(),
-        ]);
+        const idbActive = await loadActiveWorkbookFromIDB();
         if (cancelled) return;
-        if (idbUploaded) {
-          setHasUploadedSource(true);
-          const cleanedSnapshot = normalizeWorkbookDocuments(idbUploaded);
-          void saveUploadedSnapshotToIDB(cleanedSnapshot);
-          try {
-            localStorage.setItem(STORAGE_UPLOADED_KEY, JSON.stringify(cleanedSnapshot));
-          } catch {
-            // IndexedDB holds full uploaded snapshot
-          }
-        }
         if (
           !hasUserMutatedRef.current &&
           idbActive &&
@@ -260,18 +233,13 @@ export default function App() {
     hasUserMutatedRef.current = true;
     workbookRef.current = nextWorkbook;
     setWorkbook(nextWorkbook);
-    setHasUploadedSource(true);
 
-    await Promise.all([
-      saveActiveWorkbookToIDB(nextWorkbook),
-      saveUploadedSnapshotToIDB(nextWorkbook),
-    ]);
+    await saveActiveWorkbookToIDB(nextWorkbook);
 
     try {
       localStorage.setItem(STORAGE_ACTIVE_KEY, JSON.stringify(nextWorkbook));
-      localStorage.setItem(STORAGE_UPLOADED_KEY, JSON.stringify(nextWorkbook));
     } catch {
-      // IndexedDB preserves full snapshot even if localStorage quota is reached
+      // IndexedDB preserves full active workbook even if localStorage quota is reached
     }
   };
 
@@ -571,46 +539,6 @@ export default function App() {
   const handleExportExcel = () => {
     exportFullWorkbook(workbook);
     showToast('success', 'Exported updated workbook (.xlsx) with all sheets.');
-  };
-
-  const handleResetData = async () => {
-    hasUserMutatedRef.current = true;
-    try {
-      const idbUploaded = await loadUploadedSnapshotFromIDB();
-      if (idbUploaded) {
-        const normalized = normalizeWorkbookDocuments(idbUploaded);
-        workbookRef.current = normalized;
-        setWorkbook(normalized);
-        showToast(
-          'success',
-          `Reset edits back to saved uploaded data (${normalized.sourceFileName || 'Workbook'}).`
-        );
-        return;
-      }
-    } catch {
-      // Check localStorage fallback
-    }
-    try {
-      const uploadedRaw = localStorage.getItem(STORAGE_UPLOADED_KEY);
-      if (uploadedRaw) {
-        const uploaded = normalizeWorkbookDocuments(
-          JSON.parse(uploadedRaw) as FleetWorkbookData
-        );
-        workbookRef.current = uploaded;
-        setWorkbook(uploaded);
-        showToast(
-          'success',
-          `Reset edits back to saved uploaded file (${uploaded.sourceFileName || 'Workbook'}).`
-        );
-        return;
-      }
-    } catch {
-      // Fall through to sample reset
-    }
-    const resetSample = syncSTSFleetsToPMServices(INITIAL_SAMPLE_WORKBOOK).workbook;
-    workbookRef.current = resetSample;
-    setWorkbook(resetSample);
-    showToast('success', 'Reset workbook to initial Sohar Fleets sample data.');
   };
 
   const handleRefreshData = async () => {
@@ -940,8 +868,6 @@ export default function App() {
           onImportExcel={handleImportExcel}
           onExportExcel={handleExportExcel}
           onRefresh={handleRefreshData}
-          onResetData={handleResetData}
-          hasUploadedSource={hasUploadedSource}
         />
 
         {activeTab === 'DOCUMENTS' ? (
