@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
   AlertTriangle,
   ArrowDownAZ,
   ArrowUpZA,
@@ -32,12 +33,14 @@ import {
 } from '../utils/dateUtils';
 import {
   createEmptyDocsMap,
+  findDuplicateDocumentUnit,
   getAllRegisterExpiryValues,
   getBucketBadgeClasses,
   inferMake,
   resolveEnrichedUnits,
 } from '../utils/fleetEngine';
 import { DocumentAlertFilter } from './DocumentRegisterTopBar';
+import { HeaderPopoverPortal } from './HeaderPopoverPortal';
 
 interface DocumentRegisterEditorProps {
   data: FleetWorkbookData;
@@ -282,9 +285,12 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
     docType?: DocumentType;
     textField?: EditableTextField;
   } | null>(null);
+  const [editAnchorEl, setEditAnchorEl] = useState<HTMLElement | null>(null);
   const [editValue, setEditValue] = useState('');
+  const [inlineError, setInlineError] = useState<string | null>(null);
   const [modalMode, setModalMode] = useState<'ADD' | 'EDIT' | null>(null);
   const [editingDocId, setEditingDocId] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [deleteConfirm, setDeleteConfirm] = useState<{
     ids: string[];
@@ -301,6 +307,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
     dir: 'asc' | 'desc';
   } | null>(null);
   const [openHeaderCol, setOpenHeaderCol] = useState<string | null>(null);
+  const [headerAnchorEl, setHeaderAnchorEl] = useState<HTMLElement | null>(null);
   const [headerValueSearch, setHeaderValueSearch] = useState('');
 
   // Add form state
@@ -323,7 +330,6 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
   const rowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
   const cellRefs = useRef<Record<string, HTMLTableCellElement | null>>({});
   const lastProcessedJumpRef = useRef<number | null>(null);
-  const headerPopoverRef = useRef<HTMLDivElement | null>(null);
   const docImportInputRef = useRef<HTMLInputElement>(null);
   const selectAllRef = useRef<HTMLInputElement>(null);
   const highlightedUnitId = highlightedTarget?.unitId ?? null;
@@ -340,27 +346,15 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
 
   const enriched = useMemo(() => resolveEnrichedUnits(data), [data]);
 
-  // Close open header dropdown on outside click or Escape
-  useEffect(() => {
-    if (!openHeaderCol) return;
-    const handleMouseDown = (e: MouseEvent) => {
-      if (
-        headerPopoverRef.current &&
-        !headerPopoverRef.current.contains(e.target as Node)
-      ) {
-        setOpenHeaderCol(null);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpenHeaderCol(null);
-    };
-    document.addEventListener('mousedown', handleMouseDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleMouseDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [openHeaderCol]);
+  const closeHeaderPopover = () => {
+    setOpenHeaderCol(null);
+    setHeaderAnchorEl(null);
+  };
+
+  const closeInlineEdit = () => {
+    setEditingCell(null);
+    setEditAnchorEl(null);
+  };
 
   // Rows after search, alert cards, and all non-SL-NO column filters (used to auto-number SL NO)
   const { baseFilteredRows, autoSlMap } = useMemo(() => {
@@ -597,10 +591,13 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
     colKey: string,
     currentVal: string,
     mode: 'date' | 'mobDate',
+    anchor: HTMLElement,
     docType?: DocumentType
   ) => {
     if (!isUnlocked) return;
     const iso = parseFleetDate(currentVal);
+    setInlineError(null);
+    setEditAnchorEl(anchor);
     setEditingCell({ docId, colKey, mode, docType });
     setEditValue(iso || '');
     if (highlightedUnitId) onClearHighlight();
@@ -609,9 +606,12 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
   const startTextEdit = (
     docId: string,
     colKey: EditableTextField,
-    currentVal: string
+    currentVal: string,
+    anchor: HTMLElement
   ) => {
     if (!isUnlocked) return;
+    setInlineError(null);
+    setEditAnchorEl(anchor);
     setEditingCell({
       docId,
       colKey,
@@ -622,7 +622,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
     if (highlightedUnitId) onClearHighlight();
   };
 
-  const commitEdit = (rec: DocumentRecord, overrideVal?: string) => {
+  const commitEdit = (_rec: DocumentRecord, overrideVal?: string) => {
     if (!editingCell) return;
     const rawSaved =
       overrideVal !== undefined ? overrideVal : editValue.trim() || '*';
@@ -641,8 +641,21 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
           branch: val.toUpperCase() || 'PLS00015',
         });
       } else if (field === 'unitNumber') {
+        const nextUnit = val.toUpperCase() || 'NIL';
+        const duplicate = findDuplicateDocumentUnit(
+          data.documents,
+          nextUnit,
+          editingCell.docId
+        );
+        if (duplicate) {
+          setInlineError(
+            `Duplicate fleet number "${duplicate.unitNumber}" already exists in Document Register (${duplicate.description || duplicate.regNo || 'existing unit'}). Duplicate was not saved.`
+          );
+          return;
+        }
+        setInlineError(null);
         onUpdateDocumentRecord(editingCell.docId, {
-          unitNumber: val.toUpperCase() || 'NIL',
+          unitNumber: nextUnit,
         });
       } else if (field === 'regNo') {
         onUpdateDocumentRecord(editingCell.docId, {
@@ -672,7 +685,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
       }
     }
 
-    setEditingCell(null);
+    closeInlineEdit();
   };
 
   const toggleHeaderValue = (colKey: string, val: string, allOptions: string[]) => {
@@ -741,6 +754,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
     setNewDfmsBy2('');
     setNewMobDate('');
     setNewDocs(createEmptyDocsMap());
+    setModalError(null);
   };
 
   const openAddModal = () => {
@@ -751,7 +765,8 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
 
   const openEditModal = (u: EnrichedDocumentUnit) => {
     const rec = u.docRecord;
-    setEditingCell(null);
+    closeInlineEdit();
+    setModalError(null);
     setEditingDocId(rec.id);
     setNewBranch(u.resolvedBranch || 'PLS00015');
     setNewUnitNo(rec.unitNumber === 'NIL' ? '' : rec.unitNumber || '');
@@ -785,6 +800,21 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
   const handleModalSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newUnitNo.trim() && !newModel.trim() && !newRegNo.trim() && !newDesc.trim()) return;
+
+    const resolvedUnitNo = newUnitNo.trim().toUpperCase() || 'NIL';
+    const duplicate = findDuplicateDocumentUnit(
+      data.documents,
+      resolvedUnitNo,
+      modalMode === 'EDIT' ? editingDocId || undefined : undefined
+    );
+    if (duplicate) {
+      setModalError(
+        `Duplicate fleet number "${duplicate.unitNumber}" already exists in Document Register (${duplicate.description || duplicate.regNo || 'existing unit'}). Please enter a unique Fleet No.`
+      );
+      return;
+    }
+
+    setModalError(null);
 
     if (modalMode === 'EDIT' && editingDocId) {
       onUpdateDocumentRecord(editingDocId, {
@@ -945,6 +975,26 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
         </div>
       </div>
 
+      {inlineError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertCircle className="w-4 h-4 shrink-0 text-red-600" aria-hidden="true" />
+            <span>{inlineError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setInlineError(null)}
+            aria-label="Dismiss error"
+            className="text-red-500 hover:text-red-800 cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
         <div className="overflow-x-auto fleet-scroll min-h-[260px] max-h-[calc(100vh-220px)] overflow-y-auto">
           <table className="w-max min-w-full text-[11px] border-collapse">
@@ -1012,9 +1062,10 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                           onClick={(e) => {
                             e.stopPropagation();
                             if (isOpen) {
-                              setOpenHeaderCol(null);
+                              closeHeaderPopover();
                             } else {
                               setHeaderValueSearch('');
+                              setHeaderAnchorEl(e.currentTarget);
                               setOpenHeaderCol(col.key);
                             }
                           }}
@@ -1033,12 +1084,12 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                       </div>
 
                       {isOpen && (
-                        <div
-                          ref={headerPopoverRef}
-                          onClick={(e) => e.stopPropagation()}
-                          className={`absolute ${
-                            anchorRight ? 'right-0' : 'left-0'
-                          } top-full mt-1 z-50 w-64 bg-white border border-slate-300 rounded-lg shadow-xl p-2.5 text-left text-slate-800 font-normal`}
+                        <HeaderPopoverPortal
+                          anchorEl={headerAnchorEl}
+                          onClose={closeHeaderPopover}
+                          width={256}
+                          preferRight={anchorRight}
+                          className="bg-white border border-slate-300 rounded-lg shadow-xl p-2.5 text-left text-slate-800 font-normal"
                         >
                           <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
                             <span className="text-[11px] font-bold text-slate-900 truncate">
@@ -1046,7 +1097,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                             </span>
                             <button
                               type="button"
-                              onClick={() => setOpenHeaderCol(null)}
+                              onClick={closeHeaderPopover}
                               className="text-slate-400 hover:text-slate-700 cursor-pointer"
                             >
                               <X className="w-3.5 h-3.5" />
@@ -1202,7 +1253,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                               type="button"
                               onClick={() => {
                                 clearColumnFilter(col.key);
-                                setOpenHeaderCol(null);
+                                closeHeaderPopover();
                               }}
                               className="px-2 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
                             >
@@ -1210,13 +1261,13 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                             </button>
                             <button
                               type="button"
-                              onClick={() => setOpenHeaderCol(null)}
+                              onClick={closeHeaderPopover}
                               className="px-3 py-1 text-[11px] font-semibold bg-[#FFC000] hover:bg-[#E6AD00] text-slate-950 rounded cursor-pointer"
                             >
                               Done
                             </button>
                           </div>
-                        </div>
+                        </HeaderPopoverPortal>
                       )}
                     </th>
                   );
@@ -1300,8 +1351,10 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                           return (
                             <td
                               key={col.key}
-                              onClick={() => {
-                                if (!isEditing) startTextEdit(rec.id, col.key, val);
+                              onClick={(e) => {
+                                if (!isEditing) {
+                                  startTextEdit(rec.id, col.key, val, e.currentTarget);
+                                }
                               }}
                               title={
                                 isUnlocked
@@ -1327,48 +1380,54 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                               {val}
 
                               {isEditing && (
-                                <div
-                                  onClick={(e) => e.stopPropagation()}
-                                  className={`absolute ${
-                                    anchorRight ? 'right-0' : 'left-0'
-                                  } top-full mt-1 z-40 bg-white border border-[#0096D1] rounded-md shadow-lg p-1.5 flex items-center gap-1 min-w-[220px]`}
+                                <HeaderPopoverPortal
+                                  anchorEl={editAnchorEl}
+                                  onClose={closeInlineEdit}
+                                  width={240}
+                                  preferRight={anchorRight}
+                                  className="bg-white border border-[#0096D1] rounded-md shadow-xl p-1.5"
                                 >
-                                  <input
-                                    type="text"
-                                    autoFocus
-                                    value={editValue}
-                                    onChange={(e) => setEditValue(e.target.value)}
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter') commitEdit(rec);
-                                      if (e.key === 'Escape') setEditingCell(null);
-                                    }}
-                                    className="flex-1 h-7 px-2 text-xs border border-slate-300 rounded text-slate-900 focus:outline-none focus:border-[#0096D1]"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() => commitEdit(rec)}
-                                    title="Save"
-                                    className="p-1 bg-[#16A34A] text-white rounded hover:bg-[#15803D] transition-colors cursor-pointer"
-                                  >
-                                    <Check className="w-3 h-3" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => commitEdit(rec, '*')}
-                                    title="Set *"
-                                    className="px-1.5 py-0.5 text-[10px] font-bold bg-slate-100 text-slate-700 rounded hover:bg-slate-200 cursor-pointer"
-                                  >
-                                    *
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setEditingCell(null)}
-                                    title="Cancel"
-                                    className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
-                                  >
-                                    <X className="w-3 h-3" />
-                                  </button>
-                                </div>
+                                  <div className="flex items-center gap-1">
+                                    <input
+                                      type="text"
+                                      autoFocus
+                                      value={editValue}
+                                      onChange={(e) => {
+                                        setEditValue(e.target.value);
+                                        if (inlineError) setInlineError(null);
+                                      }}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') commitEdit(rec);
+                                        if (e.key === 'Escape') closeInlineEdit();
+                                      }}
+                                      className="flex-1 min-w-0 h-7 px-2 text-xs border border-slate-300 rounded text-slate-900 focus:outline-none focus:border-[#0096D1]"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => commitEdit(rec)}
+                                      title="Save"
+                                      className="p-1 bg-[#16A34A] text-white rounded hover:bg-[#15803D] transition-colors cursor-pointer shrink-0"
+                                    >
+                                      <Check className="w-3 h-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => commitEdit(rec, '*')}
+                                      title="Set *"
+                                      className="px-1.5 py-0.5 text-[10px] font-bold bg-slate-100 text-slate-700 rounded hover:bg-slate-200 cursor-pointer shrink-0"
+                                    >
+                                      *
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={closeInlineEdit}
+                                      title="Cancel"
+                                      className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer shrink-0"
+                                    >
+                                      <X className="w-3 h-3" />
+                                    </button>
+                                  </div>
+                                </HeaderPopoverPortal>
                               )}
                             </td>
                           );
@@ -1384,9 +1443,15 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                           return (
                             <td
                               key={col.key}
-                              onClick={() => {
+                              onClick={(e) => {
                                 if (!isEditing) {
-                                  startDateEdit(rec.id, 'mobDate', raw, 'mobDate');
+                                  startDateEdit(
+                                    rec.id,
+                                    'mobDate',
+                                    raw,
+                                    'mobDate',
+                                    e.currentTarget
+                                  );
                                 }
                               }}
                               title={
@@ -1409,46 +1474,51 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                               {hasDate ? formatCompactDate(raw) : raw || '*'}
 
                               {isEditing && (
-                                <div
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="absolute right-0 top-full mt-1 z-40 bg-white border border-[#0096D1] rounded-md shadow-lg p-1.5 flex items-center gap-1 min-w-[205px]"
+                                <HeaderPopoverPortal
+                                  anchorEl={editAnchorEl}
+                                  onClose={closeInlineEdit}
+                                  width="auto"
+                                  preferRight
+                                  className="bg-white border border-[#0096D1] rounded-md shadow-xl p-1.5"
                                 >
-                                  <input
-                                    type="date"
-                                    autoFocus
-                                    value={editValue}
-                                    onChange={(e) => setEditValue(e.target.value)}
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter') commitEdit(rec);
-                                      if (e.key === 'Escape') setEditingCell(null);
-                                    }}
-                                    className="h-7 px-1.5 text-xs border border-slate-300 rounded font-mono-tabular text-slate-900 focus:outline-none focus:border-[#0096D1]"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() => commitEdit(rec)}
-                                    title="Save Date"
-                                    className="p-1 bg-[#16A34A] text-white rounded hover:bg-[#15803D] transition-colors cursor-pointer"
-                                  >
-                                    <Check className="w-3 h-3" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => commitEdit(rec, '*')}
-                                    title="Clear (*)"
-                                    className="px-1.5 py-0.5 text-[10px] font-bold bg-slate-100 text-slate-700 rounded hover:bg-slate-200 cursor-pointer"
-                                  >
-                                    *
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setEditingCell(null)}
-                                    title="Cancel"
-                                    className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
-                                  >
-                                    <X className="w-3 h-3" />
-                                  </button>
-                                </div>
+                                  <div className="flex items-center gap-1 whitespace-nowrap">
+                                    <input
+                                      type="date"
+                                      autoFocus
+                                      value={editValue}
+                                      onChange={(e) => setEditValue(e.target.value)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') commitEdit(rec);
+                                        if (e.key === 'Escape') closeInlineEdit();
+                                      }}
+                                      className="h-7 px-1.5 text-xs border border-slate-300 rounded font-mono-tabular text-slate-900 focus:outline-none focus:border-[#0096D1]"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => commitEdit(rec)}
+                                      title="Save Date"
+                                      className="p-1 bg-[#16A34A] text-white rounded hover:bg-[#15803D] transition-colors cursor-pointer"
+                                    >
+                                      <Check className="w-3 h-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => commitEdit(rec, '*')}
+                                      title="Clear (*)"
+                                      className="px-1.5 py-0.5 text-[10px] font-bold bg-slate-100 text-slate-700 rounded hover:bg-slate-200 cursor-pointer"
+                                    >
+                                      *
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={closeInlineEdit}
+                                      title="Cancel"
+                                      className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                                    >
+                                      <X className="w-3 h-3" />
+                                    </button>
+                                  </div>
+                                </HeaderPopoverPortal>
                               )}
                             </td>
                           );
@@ -1476,9 +1546,16 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                             ref={(el) => {
                               cellRefs.current[`${rec.id}::${col.key}`] = el;
                             }}
-                            onClick={() => {
+                            onClick={(e) => {
                               if (!isEditing) {
-                                startDateEdit(rec.id, col.key, raw, 'date', col.key);
+                                startDateEdit(
+                                  rec.id,
+                                  col.key,
+                                  raw,
+                                  'date',
+                                  e.currentTarget,
+                                  col.key
+                                );
                               }
                             }}
                             title={
@@ -1505,56 +1582,59 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                             {bucket ? formatCompactDate(raw) : raw || '*'}
 
                             {isEditing && (
-                              <div
-                                onClick={(e) => e.stopPropagation()}
-                                className={`absolute ${
-                                  anchorRight ? 'right-0' : 'left-0'
-                                } top-full mt-1 z-40 bg-white border border-[#0096D1] rounded-md shadow-lg p-1.5 flex items-center gap-1 min-w-[205px]`}
+                              <HeaderPopoverPortal
+                                anchorEl={editAnchorEl}
+                                onClose={closeInlineEdit}
+                                width="auto"
+                                preferRight={anchorRight}
+                                className="bg-white border border-[#0096D1] rounded-md shadow-xl p-1.5"
                               >
-                                <input
-                                  type="date"
-                                  autoFocus
-                                  value={editValue}
-                                  onChange={(e) => setEditValue(e.target.value)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') commitEdit(rec);
-                                    if (e.key === 'Escape') setEditingCell(null);
-                                  }}
-                                  className="h-7 px-1.5 text-xs border border-slate-300 rounded font-mono-tabular text-slate-900 focus:outline-none focus:border-[#0096D1]"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => commitEdit(rec)}
-                                  title="Save Date"
-                                  className="p-1 bg-[#16A34A] text-white rounded hover:bg-[#15803D] transition-colors cursor-pointer"
-                                >
-                                  <Check className="w-3 h-3" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => commitEdit(rec, '*')}
-                                  title="Set N/A (*)"
-                                  className="px-1.5 py-0.5 text-[10px] font-bold bg-slate-100 text-slate-700 rounded hover:bg-slate-200 cursor-pointer"
-                                >
-                                  *
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => commitEdit(rec, 'AV')}
-                                  title="Set AV"
-                                  className="px-1.5 py-0.5 text-[10px] font-bold bg-slate-100 text-slate-700 rounded hover:bg-slate-200 cursor-pointer"
-                                >
-                                  AV
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setEditingCell(null)}
-                                  title="Cancel"
-                                  className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
-                                >
-                                  <X className="w-3 h-3" />
-                                </button>
-                              </div>
+                                <div className="flex items-center gap-1 whitespace-nowrap">
+                                  <input
+                                    type="date"
+                                    autoFocus
+                                    value={editValue}
+                                    onChange={(e) => setEditValue(e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') commitEdit(rec);
+                                      if (e.key === 'Escape') closeInlineEdit();
+                                    }}
+                                    className="h-7 px-1.5 text-xs border border-slate-300 rounded font-mono-tabular text-slate-900 focus:outline-none focus:border-[#0096D1]"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => commitEdit(rec)}
+                                    title="Save Date"
+                                    className="p-1 bg-[#16A34A] text-white rounded hover:bg-[#15803D] transition-colors cursor-pointer"
+                                  >
+                                    <Check className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => commitEdit(rec, '*')}
+                                    title="Set N/A (*)"
+                                    className="px-1.5 py-0.5 text-[10px] font-bold bg-slate-100 text-slate-700 rounded hover:bg-slate-200 cursor-pointer"
+                                  >
+                                    *
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => commitEdit(rec, 'AV')}
+                                    title="Set AV"
+                                    className="px-1.5 py-0.5 text-[10px] font-bold bg-slate-100 text-slate-700 rounded hover:bg-slate-200 cursor-pointer"
+                                  >
+                                    AV
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={closeInlineEdit}
+                                    title="Cancel"
+                                    className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              </HeaderPopoverPortal>
                             )}
                           </td>
                         );
@@ -1618,6 +1698,15 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
               </button>
             </div>
             <form onSubmit={handleModalSubmit} className="p-5 space-y-4">
+              {modalError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 p-2.5 rounded-md bg-red-50 border border-red-200 text-xs text-red-700"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" aria-hidden="true" />
+                  <span>{modalError}</span>
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
@@ -1638,9 +1727,16 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                   <input
                     type="text"
                     value={newUnitNo}
-                    onChange={(e) => setNewUnitNo(e.target.value)}
+                    onChange={(e) => {
+                      setNewUnitNo(e.target.value);
+                      if (modalError) setModalError(null);
+                    }}
                     placeholder="e.g. VT-842"
-                    className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md font-mono-tabular focus:outline-none focus:ring-2 focus:ring-[#0096D1] focus:border-[#0096D1]"
+                    className={`w-full h-9 px-3 text-sm border rounded-md font-mono-tabular focus:outline-none focus:ring-2 ${
+                      modalError
+                        ? 'border-red-500 bg-red-50/40 focus:ring-red-400 focus:border-red-500'
+                        : 'border-slate-300 focus:ring-[#0096D1] focus:border-[#0096D1]'
+                    }`}
                   />
                 </div>
                 <div>

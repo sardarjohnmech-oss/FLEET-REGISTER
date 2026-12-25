@@ -351,25 +351,29 @@ export const HangingKpiCurtain: React.FC<HangingKpiCurtainProps> = ({ items }) =
                   <GoldChainSvg />
                 </div>
 
-                {/* Punched Hang-Tag KPI Card */}
+                {/* Punched Hang-Tag KPI Card — Brushed-Chrome Riveted Hardware Bezel */}
                 <button
                   type="button"
                   onClick={item.onClick}
-                  className={`relative w-full flex-1 -mt-[8px] text-left bg-white border rounded-md overflow-hidden flex flex-col justify-between transition-shadow cursor-pointer group ${
-                    item.isSelected
-                      ? 'shadow-[0_10px_20px_-6px_rgba(15,23,42,0.2),0_2px_6px_-2px_rgba(15,23,42,0.12)]'
-                      : 'border-slate-200/95 shadow-[0_8px_16px_-6px_rgba(15,23,42,0.16),0_2px_4px_-2px_rgba(15,23,42,0.08)] hover:shadow-[0_12px_22px_-6px_rgba(15,23,42,0.22),0_3px_6px_-2px_rgba(15,23,42,0.1)]'
+                  className={`kpi-chrome-bezel w-full flex-1 -mt-[8px] text-left flex flex-col cursor-pointer group ${
+                    item.isSelected ? 'kpi-chrome-bezel-selected' : ''
                   }`}
-                  style={{
-                    borderColor: item.isSelected ? item.accentHex : undefined,
-                    boxShadow: item.isSelected
-                      ? `0 0 0 2px ${item.accentHex}44, 0 10px 20px -6px rgba(15,23,42,0.2)`
-                      : undefined,
-                  }}
+                  style={
+                    {
+                      '--tag-accent': item.accentHex,
+                      '--tag-accent-glow': `${item.accentHex}88`,
+                    } as React.CSSProperties
+                  }
                 >
+                  {/* 4 Corner Brass Mounting Screws / Rivets */}
+                  <span className="kpi-screw top-[2.5px] left-[10px]" aria-hidden="true" />
+                  <span className="kpi-screw top-[2.5px] right-[10px]" aria-hidden="true" />
+                  <span className="kpi-screw bottom-[2.5px] left-[10px]" aria-hidden="true" />
+                  <span className="kpi-screw bottom-[2.5px] right-[10px]" aria-hidden="true" />
+
                   {/* Punched circular hole with realistic brushed-gold grommet eyelet */}
                   <div
-                    className="absolute top-[5px] left-1/2 -translate-x-1/2 z-10 w-[14px] h-[14px] rounded-full bg-[#EBF0F4] pointer-events-none"
+                    className="absolute top-[1.5px] left-1/2 -translate-x-1/2 z-30 w-[14px] h-[14px] rounded-full bg-[#EBF0F4] pointer-events-none"
                     style={{
                       border: '2.5px solid #D4A017',
                       boxShadow:
@@ -380,41 +384,51 @@ export const HangingKpiCurtain: React.FC<HangingKpiCurtainProps> = ({ items }) =
                     <span className="block w-full h-full rounded-full ring-1 ring-[#FFF3BD]/70" />
                   </div>
 
-                  {/* Card Body with clean clearance below punch hole */}
-                  <div className="px-3 pt-6 pb-3.5">
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
-                      <span className="font-medium truncate">{item.topLeftLabel}</span>
-                      <span className="font-mono-tabular truncate">
-                        {item.topRightLabel}
-                      </span>
-                    </div>
-                    <div className="mt-2 text-center">
-                      <div className="text-3xl font-bold text-[#334155] font-mono-tabular leading-none">
-                        {item.value}
-                      </div>
-                      <div className="mt-1 text-[11px] text-slate-400">
-                        {item.unitLabel}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Color-coded tag footer band */}
-                  <div
-                    className="px-3 py-2 text-white flex items-center justify-between gap-2 transition-opacity group-hover:opacity-95"
+                  {/* Luminous bottom reflection cast onto the chrome bezel */}
+                  <span
+                    className="kpi-bottom-glow"
                     style={{ backgroundColor: item.accentHex }}
-                  >
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold leading-tight truncate">
-                        {item.title}
+                    aria-hidden="true"
+                  />
+
+                  {/* Inset Metallic + Color-Coded Hardware Plate */}
+                  <div className="kpi-inner-plate z-10">
+                    {/* Brushed-Silver Readout Surface */}
+                    <div className="kpi-readout-panel px-2.5 pt-5 pb-3 flex-1 flex flex-col justify-between">
+                      <div className="flex items-center justify-between gap-1.5 text-[10px] text-slate-500">
+                        <span className="font-semibold truncate">{item.topLeftLabel}</span>
+                        <span className="font-mono-tabular font-medium truncate">
+                          {item.topRightLabel}
+                        </span>
                       </div>
-                      <div className="text-[11px] text-white/90 leading-tight truncate mt-0.5">
-                        {item.subtitle}
+                      <div className="mt-1.5 text-center">
+                        <div className="text-[28px] font-bold text-[#1E293B] font-mono-tabular leading-none tracking-tight drop-shadow-[0_1px_0_rgba(255,255,255,0.9)]">
+                          {item.value}
+                        </div>
+                        <div className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                          {item.unitLabel}
+                        </div>
                       </div>
                     </div>
-                    <SquarePlus
-                      className="w-4 h-4 shrink-0 text-white"
-                      aria-hidden="true"
-                    />
+
+                    {/* Vivid Glossy Inset Footer Plate (matches reference chip glow) */}
+                    <div
+                      className="kpi-accent-plate px-2.5 py-2 text-white flex items-center justify-between gap-1.5 transition-all group-hover:brightness-105"
+                      style={{ '--tag-accent': item.accentHex } as React.CSSProperties}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-bold leading-tight truncate">
+                          {item.title}
+                        </div>
+                        <div className="text-[10px] text-white/92 leading-tight truncate mt-0.5">
+                          {item.subtitle}
+                        </div>
+                      </div>
+                      <SquarePlus
+                        className="w-4 h-4 shrink-0 text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.28)]"
+                        aria-hidden="true"
+                      />
+                    </div>
                   </div>
                 </button>
               </div>

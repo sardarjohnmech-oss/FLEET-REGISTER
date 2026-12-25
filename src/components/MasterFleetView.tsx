@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
   AlertTriangle,
   ArrowDownAZ,
   ArrowUpZA,
@@ -23,11 +24,13 @@ import {
   MasterUnit,
 } from '../types/fleet';
 import {
+  findDuplicateMasterUnit,
   matchesVendorTypeSearch,
   normalizeEquipmentStatus,
   normalizeEquipmentType,
   resolveMasterEquipmentType,
 } from '../utils/fleetEngine';
+import { HeaderPopoverPortal } from './HeaderPopoverPortal';
 
 interface MasterFleetViewProps {
   data: FleetWorkbookData;
@@ -157,10 +160,11 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
     dir: 'asc' | 'desc';
   } | null>(null);
   const [openHeaderCol, setOpenHeaderCol] = useState<MasterColKey | null>(null);
+  const [headerAnchorEl, setHeaderAnchorEl] = useState<HTMLElement | null>(null);
   const [headerValueSearch, setHeaderValueSearch] = useState('');
+  const [modalError, setModalError] = useState<string | null>(null);
 
   const masterImportInputRef = useRef<HTMLInputElement>(null);
-  const headerPopoverRef = useRef<HTMLDivElement | null>(null);
   const selectAllRef = useRef<HTMLInputElement>(null);
 
   // Add / Edit Master Unit Form
@@ -179,27 +183,10 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
   const [mConf2, setMConf2] = useState('RENGA RAJ');
   const [mRemark, setMRemark] = useState('');
 
-  // Close header filter popover on outside click or Escape
-  useEffect(() => {
-    if (!openHeaderCol) return;
-    const handleMouseDown = (e: MouseEvent) => {
-      if (
-        headerPopoverRef.current &&
-        !headerPopoverRef.current.contains(e.target as Node)
-      ) {
-        setOpenHeaderCol(null);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpenHeaderCol(null);
-    };
-    document.addEventListener('mousedown', handleMouseDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleMouseDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [openHeaderCol]);
+  const closeHeaderPopover = () => {
+    setOpenHeaderCol(null);
+    setHeaderAnchorEl(null);
+  };
 
   // Keep selectedIds synced with existing masterList IDs
   useEffect(() => {
@@ -421,6 +408,7 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
     setMConf1('Khajal-Admin');
     setMConf2('RENGA RAJ');
     setMRemark('');
+    setModalError(null);
   };
 
   const openAddModal = () => {
@@ -446,6 +434,7 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
     setMConf1(m.firstConfirmedBy || '');
     setMConf2(m.secondConfirmedBy || '');
     setMRemark(m.remark || '');
+    setModalError(null);
     setModalMode('EDIT');
   };
 
@@ -458,6 +447,23 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
   const handleMasterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const resolvedFleet = mFleetNo.trim().toUpperCase() || 'NIL';
+    const duplicate = findDuplicateMasterUnit(
+      data.masterList,
+      resolvedFleet,
+      modalMode === 'EDIT' ? editingUnitId || undefined : undefined
+    );
+    if (duplicate) {
+      const existingLabel =
+        duplicate.fleetNo && duplicate.fleetNo !== 'NIL'
+          ? duplicate.fleetNo
+          : duplicate.unitNumber;
+      setModalError(
+        `Duplicate fleet number "${existingLabel}" already exists in Master Fleet List (${duplicate.description || duplicate.regNo || 'existing unit'}). Please enter a unique Fleet No.`
+      );
+      return;
+    }
+
+    setModalError(null);
 
     if (modalMode === 'EDIT' && editingUnitId) {
       onUpdateMasterUnit(editingUnitId, {
@@ -631,7 +637,7 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
 
       {/* MASTER LIST TABLE */}
       <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-        <div className="overflow-x-auto fleet-scroll max-h-[calc(100vh-225px)] overflow-y-auto">
+        <div className="overflow-x-auto fleet-scroll min-h-[140px] max-h-[calc(100vh-225px)] overflow-y-auto">
           <table className="w-max min-w-full text-[11px] border-collapse">
             <thead className="sticky top-0 z-20 bg-[#FFC000] text-slate-950 border-b-2 border-[#C79200]">
               <tr>
@@ -694,9 +700,10 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
                           onClick={(e) => {
                             e.stopPropagation();
                             if (isOpen) {
-                              setOpenHeaderCol(null);
+                              closeHeaderPopover();
                             } else {
                               setHeaderValueSearch('');
+                              setHeaderAnchorEl(e.currentTarget);
                               setOpenHeaderCol(col.key);
                             }
                           }}
@@ -715,12 +722,12 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
                       </div>
 
                       {isOpen && (
-                        <div
-                          ref={headerPopoverRef}
-                          onClick={(e) => e.stopPropagation()}
-                          className={`absolute ${
-                            anchorRight ? 'right-0' : 'left-0'
-                          } top-full mt-1 z-50 w-64 bg-white border border-slate-300 rounded-lg shadow-xl p-2.5 text-left text-slate-800 font-normal`}
+                        <HeaderPopoverPortal
+                          anchorEl={headerAnchorEl}
+                          onClose={closeHeaderPopover}
+                          width={256}
+                          preferRight={anchorRight}
+                          className="bg-white border border-slate-300 rounded-lg shadow-xl p-2.5 text-left text-slate-800 font-normal"
                         >
                           <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
                             <span className="text-[11px] font-bold text-slate-900 truncate">
@@ -728,7 +735,7 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
                             </span>
                             <button
                               type="button"
-                              onClick={() => setOpenHeaderCol(null)}
+                              onClick={closeHeaderPopover}
                               className="text-slate-400 hover:text-slate-700 cursor-pointer"
                             >
                               <X className="w-3.5 h-3.5" />
@@ -847,7 +854,7 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
                               type="button"
                               onClick={() => {
                                 clearColumnFilter(col.key);
-                                setOpenHeaderCol(null);
+                                closeHeaderPopover();
                               }}
                               className="px-2 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
                             >
@@ -855,13 +862,13 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
                             </button>
                             <button
                               type="button"
-                              onClick={() => setOpenHeaderCol(null)}
+                              onClick={closeHeaderPopover}
                               className="px-3 py-1 text-[11px] font-semibold bg-[#FFC000] hover:bg-[#E6AD00] text-slate-950 rounded cursor-pointer"
                             >
                               Done
                             </button>
                           </div>
-                        </div>
+                        </HeaderPopoverPortal>
                       )}
                     </th>
                   );
@@ -1138,6 +1145,15 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
               </button>
             </div>
             <form onSubmit={handleMasterSubmit} className="p-5 space-y-3">
+              {modalError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 p-2.5 rounded-md bg-red-50 border border-red-200 text-xs text-red-700"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" aria-hidden="true" />
+                  <span>{modalError}</span>
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
@@ -1159,9 +1175,16 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
                     type="text"
                     required
                     value={mFleetNo}
-                    onChange={(e) => setMFleetNo(e.target.value)}
+                    onChange={(e) => {
+                      setMFleetNo(e.target.value);
+                      if (modalError) setModalError(null);
+                    }}
                     placeholder="e.g. VT-905"
-                    className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md font-mono-tabular focus:outline-none focus:ring-2 focus:ring-[#0096D1]"
+                    className={`w-full h-9 px-3 text-sm border rounded-md font-mono-tabular focus:outline-none focus:ring-2 ${
+                      modalError
+                        ? 'border-red-500 bg-red-50/40 focus:ring-red-400'
+                        : 'border-slate-300 focus:ring-[#0096D1]'
+                    }`}
                   />
                 </div>
                 <div>

@@ -22,6 +22,8 @@ import {
 import {
   buildUnitBranchMap,
   computeDashboardMetrics,
+  findDuplicateDocumentUnit,
+  findDuplicateMasterUnit,
   getUniqueBranches,
   getUniqueEquipmentTypes,
   getUniqueVendors,
@@ -899,6 +901,20 @@ function FleetRegisterApp() {
     docId: string,
     patch: Partial<DocumentRecord>
   ) => {
+    if (patch.unitNumber !== undefined) {
+      const duplicate = findDuplicateDocumentUnit(
+        workbook.documents,
+        patch.unitNumber,
+        docId
+      );
+      if (duplicate) {
+        showToast(
+          'error',
+          `Duplicate fleet number "${duplicate.unitNumber}" already exists in Document Register.`
+        );
+        return;
+      }
+    }
     applyWorkbookEdit((prev) =>
       syncSTSFleetsToPMServices({
         ...prev,
@@ -912,6 +928,17 @@ function FleetRegisterApp() {
   const handleAddDocumentUnit = (
     newUnit: Omit<DocumentRecord, 'id' | 'slNo'>
   ) => {
+    const duplicate = findDuplicateDocumentUnit(
+      workbook.documents,
+      newUnit.unitNumber
+    );
+    if (duplicate) {
+      showToast(
+        'error',
+        `Duplicate fleet number "${duplicate.unitNumber}" already exists in Document Register.`
+      );
+      return;
+    }
     applyWorkbookEdit((prev) => {
       const updatedDocs = [
         {
@@ -1031,6 +1058,28 @@ function FleetRegisterApp() {
     unitId: string,
     patch: Partial<MasterUnit>
   ) => {
+    if (patch.fleetNo !== undefined || patch.unitNumber !== undefined) {
+      const nextKey =
+        patch.fleetNo && patch.fleetNo !== 'NIL'
+          ? patch.fleetNo
+          : patch.unitNumber;
+      const duplicate = findDuplicateMasterUnit(
+        workbook.masterList,
+        nextKey,
+        unitId
+      );
+      if (duplicate) {
+        const label =
+          duplicate.fleetNo && duplicate.fleetNo !== 'NIL'
+            ? duplicate.fleetNo
+            : duplicate.unitNumber;
+        showToast(
+          'error',
+          `Duplicate fleet number "${label}" already exists in Master Fleet List.`
+        );
+        return;
+      }
+    }
     applyWorkbookEdit((prev) =>
       syncSTSFleetsToPMServices({
         ...prev,
@@ -1042,6 +1091,20 @@ function FleetRegisterApp() {
   };
 
   const handleAddMasterUnit = (unit: Omit<MasterUnit, 'id' | 'slNo'>) => {
+    const nextKey =
+      unit.fleetNo && unit.fleetNo !== 'NIL' ? unit.fleetNo : unit.unitNumber;
+    const duplicate = findDuplicateMasterUnit(workbook.masterList, nextKey);
+    if (duplicate) {
+      const label =
+        duplicate.fleetNo && duplicate.fleetNo !== 'NIL'
+          ? duplicate.fleetNo
+          : duplicate.unitNumber;
+      showToast(
+        'error',
+        `Duplicate fleet number "${label}" already exists in Master Fleet List.`
+      );
+      return;
+    }
     applyWorkbookEdit((prev) => {
       const updated = [
         { ...unit, id: `ml-${Date.now()}`, slNo: 1 },

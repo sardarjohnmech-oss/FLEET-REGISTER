@@ -37,6 +37,7 @@ import {
   resolveBreakdownBranch,
 } from '../utils/fleetEngine';
 import { exportBreakdownPdf } from '../utils/pdfExport';
+import { HeaderPopoverPortal } from './HeaderPopoverPortal';
 
 interface BreakdownTrackerViewProps {
   data: FleetWorkbookData;
@@ -163,8 +164,8 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
     dir: 'asc' | 'desc';
   } | null>(null);
   const [openHeaderCol, setOpenHeaderCol] = useState<BDColKey | null>(null);
+  const [headerAnchorEl, setHeaderAnchorEl] = useState<HTMLElement | null>(null);
   const [headerValueSearch, setHeaderValueSearch] = useState('');
-  const headerPopoverRef = useRef<HTMLDivElement | null>(null);
 
   // Form states
   const [fleetCode, setFleetCode] = useState('');
@@ -182,27 +183,10 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
   const [demobDays, setDemobDays] = useState(0);
   const [brNumber, setBrNumber] = useState('');
 
-  // Close header filter popover on outside click or Escape
-  useEffect(() => {
-    if (!openHeaderCol) return;
-    const handleMouseDown = (e: MouseEvent) => {
-      if (
-        headerPopoverRef.current &&
-        !headerPopoverRef.current.contains(e.target as Node)
-      ) {
-        setOpenHeaderCol(null);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpenHeaderCol(null);
-    };
-    document.addEventListener('mousedown', handleMouseDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleMouseDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [openHeaderCol]);
+  const closeHeaderPopover = () => {
+    setOpenHeaderCol(null);
+    setHeaderAnchorEl(null);
+  };
 
   const todayISO = toISODate(new Date());
 
@@ -792,9 +776,10 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
                           onClick={(e) => {
                             e.stopPropagation();
                             if (isOpen) {
-                              setOpenHeaderCol(null);
+                              closeHeaderPopover();
                             } else {
                               setHeaderValueSearch('');
+                              setHeaderAnchorEl(e.currentTarget);
                               setOpenHeaderCol(col.key);
                             }
                           }}
@@ -813,12 +798,12 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
                       </div>
 
                       {isOpen && (
-                        <div
-                          ref={headerPopoverRef}
-                          onClick={(e) => e.stopPropagation()}
-                          className={`absolute ${
-                            anchorRight ? 'right-0' : 'left-0'
-                          } top-full mt-1 z-50 w-64 bg-white border border-slate-300 rounded-lg shadow-xl p-2.5 text-left text-slate-800 font-normal`}
+                        <HeaderPopoverPortal
+                          anchorEl={headerAnchorEl}
+                          onClose={closeHeaderPopover}
+                          width={256}
+                          preferRight={anchorRight}
+                          className="bg-white border border-slate-300 rounded-lg shadow-xl p-2.5 text-left text-slate-800 font-normal"
                         >
                           <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
                             <span className="text-[11px] font-bold text-slate-900 truncate">
@@ -826,7 +811,7 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
                             </span>
                             <button
                               type="button"
-                              onClick={() => setOpenHeaderCol(null)}
+                              onClick={closeHeaderPopover}
                               className="text-slate-400 hover:text-slate-700 cursor-pointer"
                             >
                               <X className="w-3.5 h-3.5" />
@@ -945,7 +930,7 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
                               type="button"
                               onClick={() => {
                                 clearColumnFilter(col.key);
-                                setOpenHeaderCol(null);
+                                closeHeaderPopover();
                               }}
                               className="px-2 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
                             >
@@ -953,13 +938,13 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
                             </button>
                             <button
                               type="button"
-                              onClick={() => setOpenHeaderCol(null)}
+                              onClick={closeHeaderPopover}
                               className="px-3 py-1 text-[11px] font-semibold bg-[#FFC000] hover:bg-[#E6AD00] text-slate-950 rounded cursor-pointer"
                             >
                               Done
                             </button>
                           </div>
-                        </div>
+                        </HeaderPopoverPortal>
                       )}
                     </th>
                   );

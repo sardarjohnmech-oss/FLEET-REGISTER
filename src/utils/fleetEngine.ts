@@ -953,3 +953,49 @@ export function inferModel(description: string, unitNumber?: string): string {
 export function getAllRegisterExpiryValues(rec: DocumentRecord): string[] {
   return DOCUMENT_TYPES.map((dt) => rec.docs[dt] || '*');
 }
+
+const FLEET_KEY_PLACEHOLDERS = new Set([
+  '',
+  'NIL',
+  'NA',
+  'N/A',
+  '—',
+  '-',
+  '*',
+  'NONE',
+  'NULL',
+]);
+
+export function normalizeFleetKey(val: string | undefined | null): string {
+  const upper = (val || '').trim().toUpperCase();
+  if (FLEET_KEY_PLACEHOLDERS.has(upper)) return '';
+  return upper;
+}
+
+export function findDuplicateDocumentUnit(
+  documents: DocumentRecord[],
+  unitNumber: string | undefined | null,
+  excludeId?: string
+): DocumentRecord | undefined {
+  const key = normalizeFleetKey(unitNumber);
+  if (!key) return undefined;
+  return documents.find(
+    (d) => d.id !== excludeId && normalizeFleetKey(d.unitNumber) === key
+  );
+}
+
+export function findDuplicateMasterUnit(
+  masterList: MasterUnit[],
+  fleetNo: string | undefined | null,
+  excludeId?: string
+): MasterUnit | undefined {
+  const key = normalizeFleetKey(fleetNo);
+  if (!key) return undefined;
+  return masterList.find((m) => {
+    if (m.id === excludeId) return false;
+    const fKey = normalizeFleetKey(m.fleetNo);
+    const uKey = normalizeFleetKey(m.unitNumber);
+    return fKey === key || uKey === key;
+  });
+}
+
