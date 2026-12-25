@@ -107,8 +107,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           'Sign-in popup was blocked by the browser. Please allow popups for this site and try again.'
         );
       } else if (code === 'auth/unauthorized-domain') {
+        const host =
+          typeof window !== 'undefined' ? window.location.hostname : '';
         setAuthError(
-          'This domain is not yet authorized in Firebase Authentication. Contact the app owner to add this URL.'
+          host
+            ? `The domain "${host}" is not authorized in Firebase Authentication yet. Add it in Firebase Console under Authentication → Settings → Authorized domains.`
+            : 'This domain is not yet authorized in Firebase Authentication. Contact the app owner to add this URL.'
         );
       } else if (code === 'auth/network-request-failed') {
         setAuthError(
