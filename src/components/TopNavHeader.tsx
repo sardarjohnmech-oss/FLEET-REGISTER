@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Download, Menu, RefreshCw, Upload } from 'lucide-react';
+import { Download, Lock, LogOut, Menu, RefreshCw, Unlock, Upload } from 'lucide-react';
 import { ActiveTab } from '../types/fleet';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -9,6 +9,12 @@ interface TopNavHeaderProps {
   onImportExcel: (files: File[]) => void;
   onExportExcel: () => void;
   onRefresh: () => void;
+  isUnlocked: boolean;
+  onOpenSecurityUnlock: () => void;
+  onLockSecurity: () => void;
+  userEmail?: string | null;
+  userPhotoURL?: string | null;
+  onSignOut?: () => void;
 }
 
 const TAB_TITLES: Record<ActiveTab, string> = {
@@ -18,7 +24,6 @@ const TAB_TITLES: Record<ActiveTab, string> = {
   MASTER: 'Master Fleet List',
   'PM SERVICE': 'PM Service Schedule',
   BD: 'Daily Breakdown Tracker',
-  'BD & PM DELETE': 'BD & PM Data Delete Manager',
 };
 
 export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
@@ -27,6 +32,12 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   onImportExcel,
   onExportExcel,
   onRefresh,
+  isUnlocked,
+  onOpenSecurityUnlock,
+  onLockSecurity,
+  userEmail,
+  userPhotoURL,
+  onSignOut,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isSpinning, setIsSpinning] = useState(false);
@@ -80,15 +91,27 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
 
         {/* Right: Refresh + Workbook Actions */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".xlsx,.xls,.csv"
-            multiple
-            onChange={handleFileChange}
-            className="hidden"
-            aria-label="Import Excel or CSV files"
-          />
+          {isUnlocked && (
+            <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                multiple
+                onChange={handleFileChange}
+                className="hidden"
+                aria-label="Import Excel or CSV files"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#FFC000] hover:bg-[#E6AD00] text-slate-950 rounded-md shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5 text-slate-950" aria-hidden="true" />
+                <span>Import .xlsx</span>
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={handleRefreshClick}
@@ -105,14 +128,6 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#FFC000] hover:bg-[#E6AD00] text-slate-950 rounded-md shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Upload className="w-3.5 h-3.5 text-slate-950" aria-hidden="true" />
-            <span>Import .xlsx</span>
-          </button>
-          <button
-            type="button"
             onClick={onExportExcel}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white text-slate-900 border border-[#595959] hover:bg-slate-100 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
@@ -120,7 +135,71 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             <span className="hidden sm:inline">Export .xlsx</span>
             <span className="sm:hidden">Export</span>
           </button>
+          <button
+            type="button"
+            onClick={isUnlocked ? onLockSecurity : onOpenSecurityUnlock}
+            title={
+              isUnlocked
+                ? 'Edit, Delete, and Import unlocked — click to lock'
+                : 'Click to unlock Edit, Delete, and Import with security password'
+            }
+            aria-label={isUnlocked ? 'Lock admin controls' : 'Unlock admin controls'}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              isUnlocked
+                ? 'bg-[#16A34A] hover:bg-[#15803D] text-white border-[#15803D]'
+                : 'bg-[#374151] hover:bg-[#1F2937] text-white border-[#1F2937]'
+            }`}
+          >
+            {isUnlocked ? (
+              <>
+                <Unlock className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden md:inline">Unlocked</span>
+              </>
+            ) : (
+              <>
+                <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden md:inline">Unlock</span>
+              </>
+            )}
+          </button>
           <PWAInstallButton />
+          {onSignOut && (
+            <div className="flex items-center gap-1.5 pl-1.5 ml-0.5 border-l border-white/25">
+              {userPhotoURL ? (
+                <img
+                  src={userPhotoURL}
+                  alt={userEmail || 'Signed in account'}
+                  referrerPolicy="no-referrer"
+                  className="w-7 h-7 rounded-full border border-white/50 object-cover shrink-0 hidden md:block"
+                />
+              ) : (
+                <div
+                  title={userEmail || 'Signed in'}
+                  className="w-7 h-7 rounded-full bg-[#FFC000] text-slate-950 font-bold text-xs hidden md:flex items-center justify-center shrink-0"
+                >
+                  {(userEmail || 'U').charAt(0).toUpperCase()}
+                </div>
+              )}
+              {userEmail && (
+                <span
+                  title={userEmail}
+                  className="hidden xl:inline text-[11px] font-medium text-white/95 max-w-[140px] truncate"
+                >
+                  {userEmail}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={onSignOut}
+                title={userEmail ? `Sign out (${userEmail})` : 'Sign out'}
+                aria-label="Sign out"
+                className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-semibold text-white hover:bg-white/15 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Sign Out</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </header>

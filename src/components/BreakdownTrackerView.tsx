@@ -7,9 +7,11 @@ import {
   FileDown,
   FileSpreadsheet,
   Filter,
+  Pencil,
   Plus,
   RotateCw,
   Search,
+  Trash2,
   Wrench,
   X,
 } from 'lucide-react';
@@ -39,8 +41,10 @@ import { exportBreakdownPdf } from '../utils/pdfExport';
 interface BreakdownTrackerViewProps {
   data: FleetWorkbookData;
   filters: GlobalFilters;
+  isUnlocked: boolean;
   onAddBreakdown: (record: Omit<BreakdownRecord, 'id' | 'srNo'>) => void;
   onUpdateBreakdown: (id: string, patch: Partial<BreakdownRecord>) => void;
+  onDeleteBreakdowns: (ids: string[]) => void;
 }
 
 type BDColKey =
@@ -52,6 +56,7 @@ type BDColKey =
   | 'dateBD'
   | 'dateIn'
   | 'repairLocation'
+  | 'byVendorWs'
   | 'status'
   | 'bdClosedDate'
   | 'days'
@@ -63,18 +68,19 @@ const BD_COLUMNS: {
   colW: string;
   align?: 'center' | 'right';
 }[] = [
-  { key: 'srNo', label: 'Sr', colW: 'w-[4.2%]', align: 'center' },
-  { key: 'fleetCode', label: 'Fleet Code', colW: 'w-[7.2%]' },
-  { key: 'makeModel', label: 'Make / Model', colW: 'w-[14.0%]' },
-  { key: 'repairType', label: 'Type', colW: 'w-[5.5%]' },
-  { key: 'repairDescription', label: 'Repair Description', colW: 'w-[16.5%]' },
-  { key: 'dateBD', label: 'Date B/D', colW: 'w-[7.5%]' },
-  { key: 'dateIn', label: 'Date In', colW: 'w-[7.5%]' },
-  { key: 'repairLocation', label: 'Location', colW: 'w-[7.0%]' },
-  { key: 'status', label: 'Status', colW: 'w-[6.0%]' },
-  { key: 'bdClosedDate', label: 'Closed Date', colW: 'w-[7.8%]' },
-  { key: 'days', label: 'Days', colW: 'w-[5.3%]', align: 'right' },
-  { key: 'brNumber', label: 'BR No', colW: 'w-[6.0%]' },
+  { key: 'srNo', label: 'Sr', colW: 'w-[3.6%]', align: 'center' },
+  { key: 'fleetCode', label: 'Fleet Code', colW: 'w-[6.8%]' },
+  { key: 'makeModel', label: 'Make / Model', colW: 'w-[12.0%]' },
+  { key: 'repairType', label: 'Type', colW: 'w-[5.3%]' },
+  { key: 'repairDescription', label: 'Repair Description', colW: 'w-[14.5%]' },
+  { key: 'dateBD', label: 'Date B/D', colW: 'w-[6.9%]' },
+  { key: 'dateIn', label: 'Date In', colW: 'w-[6.9%]' },
+  { key: 'repairLocation', label: 'Location', colW: 'w-[6.4%]' },
+  { key: 'byVendorWs', label: 'By Vendor WS', colW: 'w-[7.5%]' },
+  { key: 'status', label: 'Status', colW: 'w-[5.8%]' },
+  { key: 'bdClosedDate', label: 'Closed Date', colW: 'w-[6.9%]' },
+  { key: 'days', label: 'Days', colW: 'w-[4.5%]', align: 'right' },
+  { key: 'brNumber', label: 'BR No', colW: 'w-[6.9%]' },
 ];
 
 function getBDColumnDisplayValue(
@@ -100,6 +106,8 @@ function getBDColumnDisplayValue(
       return bd.dateIn ? formatCompactDate(bd.dateIn) : '—';
     case 'repairLocation':
       return bd.repairLocation?.trim() || '—';
+    case 'byVendorWs':
+      return bd.byVendorWs?.trim() || '—';
     case 'status':
       return bd.status;
     case 'bdClosedDate':
@@ -136,14 +144,17 @@ function getBDColumnSortValue(
 export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
   data,
   filters,
+  isUnlocked,
   onAddBreakdown,
   onUpdateBreakdown,
+  onDeleteBreakdowns,
 }) => {
   const [statusFilter, setStatusFilter] = useState<'ALL' | BreakdownStatus>('UP');
   const [locationFilter, setLocationFilter] = useState<string>('ALL');
   const [monthFilter, setMonthFilter] = useState<'ALL' | string>('ALL');
-  const [modalMode, setModalMode] = useState<'ADD' | 'CLOSE' | null>(null);
+  const [modalMode, setModalMode] = useState<'ADD' | 'EDIT' | null>(null);
   const [selectedBd, setSelectedBd] = useState<BreakdownRecord | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<BreakdownRecord | null>(null);
 
   // Excel-style column header filtering & sorting state
   const [columnFilters, setColumnFilters] = useState<Record<string, string[]>>({});
@@ -163,9 +174,11 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
   const [dateBD, setDateBD] = useState(toISODate(new Date()));
   const [dateIn, setDateIn] = useState('');
   const [repairLocation, setRepairLocation] = useState('SOHAR');
+  const [byVendorWs, setByVendorWs] = useState('');
   const [branchPlant, setBranchPlant] = useState('PLS00015');
   const [remarks, setRemarks] = useState('UNDER PROGRESS');
   const [closedDate, setClosedDate] = useState(toISODate(new Date()));
+  const [editStatus, setEditStatus] = useState<BreakdownStatus>('UP');
   const [demobDays, setDemobDays] = useState(0);
   const [brNumber, setBrNumber] = useState('');
 
@@ -234,7 +247,7 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
         if (rowMonthZero !== targetMonthIdx) return false;
       }
       if (q) {
-        const hay = `${b.fleetCode} ${b.makeModel} ${b.repairDescription} ${b.repairLocation} ${b.brNumber}`.toLowerCase();
+        const hay = `${b.fleetCode} ${b.makeModel} ${b.repairDescription} ${b.repairLocation} ${b.byVendorWs || ''} ${b.brNumber}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -401,6 +414,7 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
     setDateBD(toISODate(new Date()));
     setDateIn('');
     setRepairLocation('SOHAR');
+    setByVendorWs('');
     setBranchPlant(filters.branch !== 'ALL' ? filters.branch : 'PLS00015');
     setRemarks('UNDER PROGRESS');
     setDemobDays(0);
@@ -408,13 +422,23 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
     setModalMode('ADD');
   };
 
-  const openCloseModal = (bd: BreakdownRecord) => {
+  const openEditModal = (bd: BreakdownRecord) => {
     setSelectedBd(bd);
-    setClosedDate(bd.bdClosedDate || toISODate(new Date()));
-    setRemarks(bd.status === 'UP' ? 'WORK COMPLETED' : bd.remarks);
+    setFleetCode(bd.fleetCode || '');
+    setMakeModel(bd.makeModel || '');
+    setRepairType(bd.repairType || 'MJR');
+    setRepairDescription(bd.repairDescription || '');
+    setDateBD(bd.dateBD || toISODate(new Date()));
+    setDateIn(bd.dateIn || '');
+    setRepairLocation(bd.repairLocation || 'SOHAR');
+    setByVendorWs(bd.byVendorWs || '');
+    setBranchPlant(bd.branchPlant || 'PLS00015');
+    setRemarks(bd.remarks || '');
+    setClosedDate(bd.bdClosedDate || '');
+    setEditStatus(bd.status);
     setDemobDays(bd.demobBDDays || 0);
     setBrNumber(bd.brNumber || '');
-    setModalMode('CLOSE');
+    setModalMode('EDIT');
   };
 
   const handleFleetCodeLookup = (code: string) => {
@@ -440,6 +464,7 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
       dateBD,
       dateIn,
       repairLocation: repairLocation.trim().toUpperCase(),
+      byVendorWs: byVendorWs.trim().toUpperCase(),
       branchPlant: branchPlant.trim().toUpperCase() || 'PLS00015',
       status: 'UP',
       remarks: remarks.trim().toUpperCase() || 'UNDER PROGRESS',
@@ -452,18 +477,36 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
     setModalMode(null);
   };
 
-  const handleCloseSubmit = (e: React.FormEvent) => {
+  const handleEditSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedBd) return;
+    if (!selectedBd || !fleetCode.trim() || !repairDescription.trim() || !dateBD) {
+      return;
+    }
+    const isClosed = editStatus === 'WC';
+    const effectiveClosed = isClosed
+      ? closedDate || selectedBd.bdClosedDate || todayISO
+      : '';
+    const refEnd = isClosed ? effectiveClosed : todayISO;
     const normalDays =
-      calculateDaysInclusive(selectedBd.dateBD, closedDate) ||
-      computeBreakdownDays(selectedBd.dateBD, closedDate, selectedBd.normalBreakdownDays, todayISO);
+      calculateDaysInclusive(dateBD, refEnd) ||
+      computeBreakdownDays(dateBD, effectiveClosed, selectedBd.normalBreakdownDays, todayISO);
     onUpdateBreakdown(selectedBd.id, {
-      status: 'WC',
-      bdClosedDate: closedDate,
-      remarks: remarks.trim().toUpperCase() || 'WORK COMPLETED',
-      demobBDDays: demobDays,
+      fleetCode: fleetCode.trim().toUpperCase(),
+      makeModel: makeModel.trim().toUpperCase() || 'FLEET UNIT',
+      repairType,
+      repairDescription: repairDescription.trim().toUpperCase(),
+      dateBD,
+      dateIn,
+      repairLocation: repairLocation.trim().toUpperCase(),
+      byVendorWs: byVendorWs.trim().toUpperCase(),
+      branchPlant: branchPlant.trim().toUpperCase() || 'PLS00015',
+      status: isClosed ? 'WC' : 'UP',
+      remarks:
+        remarks.trim().toUpperCase() ||
+        (isClosed ? 'WORK COMPLETED' : 'UNDER PROGRESS'),
+      bdClosedDate: effectiveClosed,
       normalBreakdownDays: normalDays,
+      demobBDDays: demobDays,
       totalBreakdownDays: normalDays,
       brNumber: brNumber.trim().toUpperCase(),
     });
@@ -490,6 +533,7 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
         dateBD: bd.dateBD,
         dateIn: bd.dateIn,
         repairLocation: bd.repairLocation,
+        byVendorWs: bd.byVendorWs || '',
         status: bd.status,
         bdClosedDate: bd.bdClosedDate,
         days: daysById.get(bd.id) ?? 0,
@@ -655,14 +699,16 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
             <span>Print PDF</span>
           </button>
 
-          <button
-            type="button"
-            onClick={openAddModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#FFC000] hover:bg-[#E6AD00] text-slate-950 border-b-2 border-[#B38600] rounded-md transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>Log Breakdown</span>
-          </button>
+          {isUnlocked && (
+            <button
+              type="button"
+              onClick={openAddModal}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#FFC000] hover:bg-[#E6AD00] text-slate-950 border-b-2 border-[#B38600] rounded-md transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              <span>Log Breakdown</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -697,7 +743,7 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
               {BD_COLUMNS.map((col) => (
                 <col key={col.key} className={col.colW} />
               ))}
-              <col className="w-[5.5%] no-print" />
+              {isUnlocked && <col className="w-[6.0%] no-print" />}
             </colgroup>
             <thead className="sticky top-0 z-20 bg-[#FFC000] text-slate-950 border-b-2 border-[#C79200]">
               <tr>
@@ -918,15 +964,20 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
                     </th>
                   );
                 })}
-                <th className="py-2 px-1.5 text-right border-l border-slate-900/15 no-print">
-                  Action
-                </th>
+                {isUnlocked && (
+                  <th className="py-2 px-1.5 text-center border-l border-slate-900/15 whitespace-nowrap no-print">
+                    ACTION
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
               {filteredBreakdowns.length === 0 ? (
                 <tr>
-                  <td colSpan={13} className="py-12 text-center text-sm text-slate-500">
+                  <td
+                    colSpan={isUnlocked ? 14 : 13}
+                    className="py-12 text-center text-sm text-slate-500"
+                  >
                     No breakdown tickets match the selected filters.
                   </td>
                 </tr>
@@ -979,6 +1030,12 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
                       <td className="py-1.5 px-1.5 font-medium text-slate-700 truncate">
                         {bd.repairLocation}
                       </td>
+                      <td
+                        className="py-1.5 px-1.5 font-medium text-slate-700 truncate"
+                        title={bd.byVendorWs || '—'}
+                      >
+                        {bd.byVendorWs || '—'}
+                      </td>
                       <td className="py-1.5 px-1">
                         {isUP ? (
                           <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold rounded-full bg-[#FEF2F2] text-[#DC2626] border border-red-200">
@@ -1007,19 +1064,30 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
                       >
                         {bd.brNumber || '—'}
                       </td>
-                      <td className="py-1.5 px-1.5 text-right whitespace-nowrap no-print">
-                        {isUP ? (
-                          <button
-                            type="button"
-                            onClick={() => openCloseModal(bd)}
-                            className="px-2 py-0.5 text-[10px] font-semibold bg-[#FFC000] text-slate-950 rounded hover:bg-[#E6AD00] transition-colors cursor-pointer"
-                          >
-                            Close
-                          </button>
-                        ) : (
-                          <span className="text-slate-400">—</span>
-                        )}
-                      </td>
+                      {isUnlocked && (
+                        <td className="py-1.5 px-1.5 border-l border-slate-100 whitespace-nowrap no-print">
+                          <div className="flex items-center justify-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(bd)}
+                              title={`Edit ${bd.fleetCode}`}
+                              aria-label={`Edit breakdown ${bd.fleetCode}`}
+                              className="p-1 text-[#0284C7] hover:text-[#0369A1] hover:bg-sky-50 rounded transition-colors cursor-pointer"
+                            >
+                              <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(bd)}
+                              title={`Delete ${bd.fleetCode}`}
+                              aria-label={`Delete breakdown ${bd.fleetCode}`}
+                              className="p-1 text-[#DC2626] hover:text-[#B91C1C] hover:bg-red-50 rounded transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })
@@ -1141,6 +1209,18 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    By Vendor WS
+                  </label>
+                  <input
+                    type="text"
+                    value={byVendorWs}
+                    onChange={(e) => setByVendorWs(e.target.value)}
+                    placeholder="e.g. Vendor workshop name"
+                    className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
                     BR Number
                   </label>
                   <input
@@ -1172,52 +1252,192 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
         </div>
       )}
 
-      {/* Close Breakdown Modal */}
-      {modalMode === 'CLOSE' && selectedBd && (
+      {/* Edit Breakdown Modal */}
+      {modalMode === 'EDIT' && selectedBd && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white border border-slate-200 rounded-lg w-full max-w-md overflow-hidden">
-            <div className="px-5 py-3.5 bg-[#FFC000] text-slate-950 border-b-2 border-[#C79200] flex items-center justify-between">
-              <h2 className="text-sm font-bold">
-                Close Breakdown Ticket – {selectedBd.fleetCode}
-              </h2>
+          <div className="bg-white border border-slate-200 rounded-lg w-full max-w-lg overflow-hidden max-h-[92vh] flex flex-col">
+            <div className="px-5 py-3.5 bg-[#FFC000] text-slate-950 border-b-2 border-[#C79200] flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <h2 className="text-sm font-bold truncate">
+                  Edit Breakdown – {selectedBd.fleetCode}
+                </h2>
+                <span
+                  className={`inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold rounded-full border shrink-0 ${
+                    editStatus === 'UP'
+                      ? 'bg-[#FEF2F2] text-[#DC2626] border-red-200'
+                      : 'bg-[#F0FDF4] text-[#16A34A] border-emerald-200'
+                  }`}
+                >
+                  {editStatus}
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => setModalMode(null)}
+                aria-label="Close edit dialog"
                 className="text-slate-800 hover:text-slate-950 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <form onSubmit={handleCloseSubmit} className="p-5 space-y-3">
-              <div className="text-xs text-slate-600 bg-slate-50 p-3 rounded border border-slate-200">
-                <span className="font-semibold text-slate-900">
-                  {selectedBd.makeModel}
-                </span>{' '}
-                · Date B/D: {formatDisplayDate(selectedBd.dateBD)}
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  B/D Closed Date
-                </label>
-                <input
-                  type="date"
-                  required
-                  value={closedDate}
-                  onChange={(e) => setClosedDate(e.target.value)}
-                  className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md font-mono-tabular"
-                />
-                <div className="mt-1.5 text-[11px] text-slate-600 font-mono-tabular">
-                  Counted Breakdown Days (Date B/D to Closed Date):{' '}
-                  <span className="font-bold text-[#16A34A]">
-                    {calculateDaysInclusive(selectedBd.dateBD, closedDate)} days
-                  </span>
+            <form onSubmit={handleEditSubmit} className="p-5 space-y-3 overflow-y-auto">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Fleet Code
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={fleetCode}
+                    onChange={(e) => handleFleetCodeLookup(e.target.value)}
+                    className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md font-mono-tabular"
+                  />
                 </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Repair Type
+                  </label>
+                  <select
+                    value={repairType}
+                    onChange={(e) => setRepairType(e.target.value as RepairType)}
+                    className="w-full h-9 px-2.5 text-sm border border-slate-300 rounded-md bg-white"
+                  >
+                    <option value="MIN">MIN</option>
+                    <option value="MJR">MJR</option>
+                    <option value="Accident">Accident</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Make / Model
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={makeModel}
+                    onChange={(e) => setMakeModel(e.target.value)}
+                    className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Repair Description
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={repairDescription}
+                    onChange={(e) => setRepairDescription(e.target.value)}
+                    className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Date B/D
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={dateBD}
+                    onChange={(e) => setDateBD(e.target.value)}
+                    className="w-full h-9 px-2.5 text-sm border border-slate-300 rounded-md font-mono-tabular"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Date In (Workshop)
+                  </label>
+                  <input
+                    type="date"
+                    value={dateIn}
+                    onChange={(e) => setDateIn(e.target.value)}
+                    className="w-full h-9 px-2.5 text-sm border border-slate-300 rounded-md font-mono-tabular"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Repair Location
+                  </label>
+                  <input
+                    type="text"
+                    list="bd-edit-locations"
+                    value={repairLocation}
+                    onChange={(e) => setRepairLocation(e.target.value)}
+                    className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md"
+                  />
+                  <datalist id="bd-edit-locations">
+                    {uniqueLocations.map((loc) => (
+                      <option key={loc} value={loc} />
+                    ))}
+                  </datalist>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    By Vendor WS
+                  </label>
+                  <input
+                    type="text"
+                    value={byVendorWs}
+                    onChange={(e) => setByVendorWs(e.target.value)}
+                    placeholder="Vendor workshop name"
+                    className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Branch
+                  </label>
+                  <input
+                    type="text"
+                    value={branchPlant}
+                    onChange={(e) => setBranchPlant(e.target.value)}
+                    className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md font-mono-tabular"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Status
+                  </label>
+                  <select
+                    value={editStatus}
+                    onChange={(e) => {
+                      const next = e.target.value as BreakdownStatus;
+                      setEditStatus(next);
+                      if (next === 'WC') {
+                        setRemarks('WORK COMPLETED');
+                        if (!closedDate) {
+                          setClosedDate(toISODate(new Date()));
+                        }
+                      } else {
+                        setRemarks('UNDER PROGRESS');
+                        setClosedDate('');
+                      }
+                    }}
+                    className="w-full h-9 px-2.5 text-sm border border-slate-300 rounded-md bg-white"
+                  >
+                    <option value="UP">UP (Under Progress)</option>
+                    <option value="WC">WC (Work Completed)</option>
+                  </select>
+                </div>
+                {editStatus === 'WC' && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      B/D Closed Date
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={closedDate}
+                      onChange={(e) => setClosedDate(e.target.value)}
+                      className="w-full h-9 px-2.5 text-sm border border-slate-300 rounded-md font-mono-tabular"
+                    />
+                  </div>
+                )}
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
                     Demob B/D Days
@@ -1230,7 +1450,7 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
                     className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md font-mono-tabular"
                   />
                 </div>
-                <div>
+                <div className={editStatus === 'WC' ? 'sm:col-span-2' : ''}>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
                     BR Number
                   </label>
@@ -1241,17 +1461,17 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
                     className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md font-mono-tabular"
                   />
                 </div>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Closing Remarks
-                </label>
-                <input
-                  type="text"
-                  value={remarks}
-                  onChange={(e) => setRemarks(e.target.value)}
-                  className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md"
-                />
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Remarks
+                  </label>
+                  <input
+                    type="text"
+                    value={remarks}
+                    onChange={(e) => setRemarks(e.target.value)}
+                    className="w-full h-9 px-3 text-sm border border-slate-300 rounded-md"
+                  />
+                </div>
               </div>
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
                 <button
@@ -1263,12 +1483,71 @@ export const BreakdownTrackerView: React.FC<BreakdownTrackerViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-semibold bg-[#16A34A] hover:bg-[#15803D] text-white rounded-md transition-colors cursor-pointer"
+                  className="px-4 py-2 text-xs font-semibold bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-md transition-colors cursor-pointer"
                 >
-                  Mark Work Completed (WC)
+                  Save Changes
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Breakdown Confirmation Modal */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white border border-slate-200 rounded-lg w-full max-w-sm overflow-hidden shadow-xl">
+            <div className="px-5 py-3.5 bg-[#DC2626] text-white flex items-center justify-between">
+              <h2 className="text-sm font-bold">Delete Breakdown Record</h2>
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                aria-label="Close delete confirmation"
+                className="text-white/80 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <p className="text-xs text-slate-700 leading-relaxed">
+                Are you sure you want to permanently delete this breakdown entry?
+              </p>
+              <div className="bg-slate-50 border border-slate-200 rounded-md p-3 text-xs space-y-1">
+                <div className="font-mono-tabular font-bold text-slate-900">
+                  {deleteTarget.fleetCode}
+                  <span className="ml-2 font-sans font-semibold text-slate-500">
+                    ({deleteTarget.status})
+                  </span>
+                </div>
+                <div className="text-slate-700 truncate">{deleteTarget.makeModel}</div>
+                <div className="text-slate-500 truncate">
+                  {deleteTarget.repairDescription}
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setDeleteTarget(null)}
+                  className="px-4 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDeleteBreakdowns([deleteTarget.id]);
+                    setDeleteTarget(null);
+                  }}
+                  className="px-4 py-2 text-xs font-semibold bg-[#DC2626] hover:bg-[#B91C1C] text-white rounded-md transition-colors cursor-pointer"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

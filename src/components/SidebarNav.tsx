@@ -6,7 +6,6 @@ import {
   Clock,
   FileText,
   LayoutDashboard,
-  Trash2,
   Truck,
   Wrench,
   X,
@@ -26,7 +25,6 @@ interface SidebarNavProps {
     masterUnits: number;
     pendingPM: number;
     activeBD: number;
-    bdAndPmTotal: number;
   };
 }
 
@@ -62,12 +60,6 @@ const NAV_ITEMS: {
     countKey: 'pendingPM',
   },
   { id: 'BD', label: 'Breakdowns', icon: Wrench, countKey: 'activeBD' },
-  {
-    id: 'BD & PM DELETE',
-    label: 'BD & PM Delete',
-    icon: Trash2,
-    countKey: 'bdAndPmTotal',
-  },
 ];
 
 export const SidebarNav: React.FC<SidebarNavProps> = ({

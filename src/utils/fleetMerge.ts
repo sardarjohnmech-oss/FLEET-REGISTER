@@ -392,6 +392,9 @@ export function mergeBreakdownItems(
         repairLocation: providedFields.has('repairLocation')
           ? inc.repairLocation
           : ex.repairLocation,
+        byVendorWs: providedFields.has('byVendorWs')
+          ? inc.byVendorWs
+          : ex.byVendorWs,
         branchPlant: providedFields.has('branchPlant')
           ? inc.branchPlant
           : ex.branchPlant,

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, CheckCircle2, CloudUpload, Loader2, X } from 'lucide-react';
 import { INITIAL_SAMPLE_WORKBOOK } from './data/sampleData';
 import {
   ActiveTab,
@@ -57,10 +57,23 @@ import { DocumentRegisterEditor } from './components/DocumentRegisterEditor';
 import { MasterFleetView } from './components/MasterFleetView';
 import { PMServiceView } from './components/PMServiceView';
 import { BreakdownTrackerView } from './components/BreakdownTrackerView';
-import { BDPMDeleteManagerView } from './components/BDPMDeleteManagerView';
 import { OfflineIndicator } from './components/PWAInstallButton';
+import { AuthGateScreen } from './components/AuthGateScreen';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { SecurityUnlockModal } from './components/SecurityUnlockModal';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { isQuotaExceededError } from './firebase';
+import {
+  ensureCloudSafeIds,
+  initializeCloudWorkspaceWithData,
+  initializeEmptyCloudWorkspace,
+  subscribeToLiveWorkspace,
+  syncWorkbookDiffToCloud,
+} from './utils/fleetCloudSync';
 
 const STORAGE_ACTIVE_KEY = 'sohar_fleets_active_workbook_v1';
+const STORAGE_SECURITY_UNLOCKED_KEY = 'fleet_register_security_unlocked_v1';
+const SECURITY_UNLOCK_PASSWORD = 'sohar123';
 
 function createDefaultFilters(): GlobalFilters {
   const now = new Date();
@@ -161,7 +174,10 @@ function loadInitialWorkbook(): FleetWorkbookData {
   return syncSTSFleetsToPMServices(INITIAL_SAMPLE_WORKBOOK).workbook;
 }
 
-export default function App() {
+function FleetRegisterApp() {
+  const { user, signOutUser } = useAuth();
+  const uid = user?.uid || '';
+
   const [workbook, setWorkbook] = useState<FleetWorkbookData>(loadInitialWorkbook);
   const [activeTab, setActiveTab] = useState<ActiveTab>('DASHBOARD');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
@@ -179,12 +195,74 @@ export default function App() {
     message: string;
   } | null>(null);
 
+  const [cloudReady, setCloudReady] = useState(false);
+  const [workspaceExists, setWorkspaceExists] = useState<boolean | null>(null);
+  const [cloudBusy, setCloudBusy] = useState(false);
+  const [cloudFatalError, setCloudFatalError] = useState<Error | null>(null);
+  const [isUnlocked, setIsUnlocked] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem(STORAGE_SECURITY_UNLOCKED_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [showSecurityModal, setShowSecurityModal] = useState(false);
+
   const workbookRef = useRef<FleetWorkbookData>(workbook);
   workbookRef.current = workbook;
   const hasUserMutatedRef = useRef(false);
   const idbHydratedRef = useRef(false);
 
-  // Hydrate full active workbook from IndexedDB on startup
+  const workspaceExistsRef = useRef(false);
+  const cloudBaselineRef = useRef<FleetWorkbookData>({
+    masterList: [],
+    documents: [],
+    pmServices: [],
+    breakdowns: [],
+  });
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const syncChainRef = useRef<Promise<void>>(Promise.resolve());
+
+  // Re-throw listener errors inside render so ErrorBoundary catches them cleanly
+  if (cloudFatalError) {
+    throw cloudFatalError;
+  }
+
+  const showToast = useCallback((type: 'success' | 'error', message: string) => {
+    setToast({ type, message });
+    setTimeout(() => {
+      setToast((prev) => (prev?.message === message ? null : prev));
+    }, 5000);
+  }, []);
+
+  const handleVerifySecurityPassword = useCallback(
+    (input: string): boolean => {
+      if (input === SECURITY_UNLOCK_PASSWORD) {
+        setIsUnlocked(true);
+        try {
+          sessionStorage.setItem(STORAGE_SECURITY_UNLOCKED_KEY, 'true');
+        } catch {
+          // Ignore storage unavailability
+        }
+        showToast('success', 'Security key unlocked. Import, Edit, and Delete controls are now visible.');
+        return true;
+      }
+      return false;
+    },
+    [showToast]
+  );
+
+  const handleLockSecurity = useCallback(() => {
+    setIsUnlocked(false);
+    try {
+      sessionStorage.removeItem(STORAGE_SECURITY_UNLOCKED_KEY);
+    } catch {
+      // Ignore storage unavailability
+    }
+    showToast('success', 'Controls locked. Import, Edit, and Delete options are now hidden.');
+  }, [showToast]);
+
+  // Hydrate full active workbook from IndexedDB as fast initial local cache
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -193,6 +271,7 @@ export default function App() {
         if (cancelled) return;
         if (
           !hasUserMutatedRef.current &&
+          !workspaceExistsRef.current &&
           idbActive &&
           Array.isArray(idbActive.masterList) &&
           Array.isArray(idbActive.documents)
@@ -216,9 +295,119 @@ export default function App() {
     };
   }, []);
 
-  // Persist every workbook state change to IndexedDB + localStorage
+  // Live Firestore real-time subscription gated on verified Gmail UID
   useEffect(() => {
-    if (!idbHydratedRef.current && !hasUserMutatedRef.current) {
+    if (!uid) return;
+    setCloudReady(false);
+    setWorkspaceExists(null);
+    workspaceExistsRef.current = false;
+
+    const parts = {
+      meta: false,
+      master: false,
+      docs: false,
+      pm: false,
+      bd: false,
+    };
+    const latest: FleetWorkbookData = {
+      masterList: [],
+      documents: [],
+      pmServices: [],
+      breakdowns: [],
+    };
+    let activeMetaExists = false;
+
+    const flushSnapshot = () => {
+      if (
+        !parts.meta ||
+        !parts.master ||
+        !parts.docs ||
+        !parts.pm ||
+        !parts.bd
+      ) {
+        return;
+      }
+      setCloudReady(true);
+      if (!activeMetaExists) {
+        workspaceExistsRef.current = false;
+        setWorkspaceExists(false);
+        return;
+      }
+      workspaceExistsRef.current = true;
+      setWorkspaceExists(true);
+      const snapshot: FleetWorkbookData = {
+        masterList: latest.masterList,
+        documents: latest.documents,
+        pmServices: latest.pmServices,
+        breakdowns: latest.breakdowns,
+        sourceFileName: latest.sourceFileName,
+        lastImportedAt: latest.lastImportedAt,
+        pmSyncDisabled: latest.pmSyncDisabled,
+        suppressedPmUnits: latest.suppressedPmUnits,
+      };
+      cloudBaselineRef.current = snapshot;
+      // Avoid clobbering an in-flight local debounced edit
+      if (syncTimerRef.current !== null) return;
+      workbookRef.current = snapshot;
+      setWorkbook(snapshot);
+    };
+
+    const handleSubError = (err: unknown) => {
+      if (isQuotaExceededError(err)) {
+        showToast(
+          'error',
+          'Daily free-tier database quota exceeded. It resets at midnight Pacific time.'
+        );
+        return;
+      }
+      setCloudFatalError(err instanceof Error ? err : new Error(String(err)));
+    };
+
+    const unsubscribe = subscribeToLiveWorkspace(uid, {
+      onMetaLoaded: (exists, meta) => {
+        activeMetaExists = exists;
+        latest.sourceFileName = meta.sourceFileName;
+        latest.lastImportedAt = meta.lastImportedAt;
+        latest.pmSyncDisabled = meta.pmSyncDisabled;
+        latest.suppressedPmUnits = meta.suppressedPmUnits;
+        parts.meta = true;
+        flushSnapshot();
+      },
+      onMasterUnits: (items) => {
+        latest.masterList = items;
+        parts.master = true;
+        flushSnapshot();
+      },
+      onDocumentRecords: (items) => {
+        latest.documents = items;
+        parts.docs = true;
+        flushSnapshot();
+      },
+      onPMServices: (items) => {
+        latest.pmServices = items;
+        parts.pm = true;
+        flushSnapshot();
+      },
+      onBreakdowns: (items) => {
+        latest.breakdowns = items;
+        parts.bd = true;
+        flushSnapshot();
+      },
+      onError: handleSubError,
+    });
+
+    return () => {
+      if (syncTimerRef.current !== null) {
+        clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+      unsubscribe();
+    };
+  }, [uid, showToast]);
+
+  // Persist every workbook state change to IndexedDB + localStorage cache
+  useEffect(() => {
+    if (!idbHydratedRef.current && !hasUserMutatedRef.current && !workspaceExistsRef.current) {
       return;
     }
     void saveActiveWorkbookToIDB(workbook);
@@ -229,18 +418,71 @@ export default function App() {
     }
   }, [workbook]);
 
+  const enqueueCloudSync = useCallback(
+    (nextRaw: FleetWorkbookData) => {
+      if (!uid) return;
+      const safeNext = ensureCloudSafeIds(nextRaw);
+      syncChainRef.current = syncChainRef.current
+        .then(async () => {
+          const prevBase = cloudBaselineRef.current;
+          const alreadyInit = workspaceExistsRef.current;
+          await syncWorkbookDiffToCloud(uid, prevBase, safeNext, alreadyInit);
+          cloudBaselineRef.current = safeNext;
+          if (!alreadyInit) {
+            workspaceExistsRef.current = true;
+            setWorkspaceExists(true);
+          }
+        })
+        .catch((err) => {
+          if (isQuotaExceededError(err)) {
+            showToast(
+              'error',
+              'Daily free-tier database write quota reached. Resets at midnight Pacific time.'
+            );
+          } else {
+            console.error('Cloud sync failed:', err);
+            showToast(
+              'error',
+              'Could not save update to live cloud database. Changes remain cached locally.'
+            );
+          }
+        });
+    },
+    [uid, showToast]
+  );
+
+  const scheduleCloudSync = useCallback(
+    (nextRaw: FleetWorkbookData) => {
+      if (syncTimerRef.current !== null) {
+        clearTimeout(syncTimerRef.current);
+      }
+      syncTimerRef.current = setTimeout(() => {
+        syncTimerRef.current = null;
+        enqueueCloudSync(nextRaw);
+      }, 1000);
+    },
+    [enqueueCloudSync]
+  );
+
   const persistWorkbookAndSnapshot = async (nextWorkbook: FleetWorkbookData) => {
     hasUserMutatedRef.current = true;
-    workbookRef.current = nextWorkbook;
-    setWorkbook(nextWorkbook);
+    const safeNext = ensureCloudSafeIds(nextWorkbook);
+    workbookRef.current = safeNext;
+    setWorkbook(safeNext);
 
-    await saveActiveWorkbookToIDB(nextWorkbook);
-
+    await saveActiveWorkbookToIDB(safeNext);
     try {
-      localStorage.setItem(STORAGE_ACTIVE_KEY, JSON.stringify(nextWorkbook));
+      localStorage.setItem(STORAGE_ACTIVE_KEY, JSON.stringify(safeNext));
     } catch {
       // IndexedDB preserves full active workbook even if localStorage quota is reached
     }
+
+    if (syncTimerRef.current !== null) {
+      clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+    enqueueCloudSync(safeNext);
+    await syncChainRef.current;
   };
 
   const applyWorkbookEdit = (
@@ -248,17 +490,70 @@ export default function App() {
   ) => {
     hasUserMutatedRef.current = true;
     setWorkbook((prev) => {
-      const next = updater(prev);
+      const next = ensureCloudSafeIds(updater(prev));
       workbookRef.current = next;
+      scheduleCloudSync(next);
       return next;
     });
   };
 
-  const showToast = (type: 'success' | 'error', message: string) => {
-    setToast({ type, message });
-    setTimeout(() => {
-      setToast((prev) => (prev?.message === message ? null : prev));
-    }, 5000);
+  const handleUploadLocalToCloud = async () => {
+    if (!uid || cloudBusy) return;
+    setCloudBusy(true);
+    try {
+      const safe = await initializeCloudWorkspaceWithData(uid, workbookRef.current);
+      cloudBaselineRef.current = safe;
+      workspaceExistsRef.current = true;
+      workbookRef.current = safe;
+      setWorkbook(safe);
+      setWorkspaceExists(true);
+      showToast('success', 'Your fleet data is now saved to your live cloud database.');
+    } catch (err) {
+      if (isQuotaExceededError(err)) {
+        showToast(
+          'error',
+          'Daily free-tier database write quota exceeded. Resets at midnight Pacific time.'
+        );
+      } else {
+        showToast('error', 'Failed to upload local data to cloud. Please try again.');
+      }
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleStartEmptyCloud = async () => {
+    if (!uid || cloudBusy) return;
+    setCloudBusy(true);
+    try {
+      const empty: FleetWorkbookData = {
+        masterList: [],
+        documents: [],
+        pmServices: [],
+        breakdowns: [],
+        sourceFileName: '',
+        pmSyncDisabled: false,
+      };
+      await initializeEmptyCloudWorkspace(uid);
+      cloudBaselineRef.current = empty;
+      workspaceExistsRef.current = true;
+      workbookRef.current = empty;
+      setWorkbook(empty);
+      setWorkspaceExists(true);
+      await saveActiveWorkbookToIDB(empty);
+      showToast('success', 'Empty live cloud register created. Ready to import .xlsx.');
+    } catch (err) {
+      if (isQuotaExceededError(err)) {
+        showToast(
+          'error',
+          'Daily free-tier database write quota exceeded. Resets at midnight Pacific time.'
+        );
+      } else {
+        showToast('error', 'Could not initialize cloud register. Please try again.');
+      }
+    } finally {
+      setCloudBusy(false);
+    }
   };
 
   const vendors = useMemo(() => getUniqueVendors(workbook), [workbook]);
@@ -309,7 +604,6 @@ export default function App() {
       masterUnits: workbook.masterList.length,
       pendingPM: branchPMs.filter((p) => p.status === 'PENDING').length,
       activeBD: branchBDs.filter((b) => b.status === 'UP').length,
-      bdAndPmTotal: branchBDs.length + branchPMs.length,
     };
   }, [workbook, filters]);
 
@@ -542,6 +836,18 @@ export default function App() {
   };
 
   const handleRefreshData = async () => {
+    if (workspaceExistsRef.current) {
+      if (syncTimerRef.current !== null) {
+        clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+        enqueueCloudSync(workbookRef.current);
+      }
+      await syncChainRef.current;
+      setWorkbook((prev) => ({ ...prev }));
+      setHighlightedTarget(null);
+      showToast('success', 'Dashboard and all live cloud fleet tables refreshed.');
+      return;
+    }
     try {
       const idbActive = await loadActiveWorkbookFromIDB();
       if (idbActive && Array.isArray(idbActive.masterList) && Array.isArray(idbActive.documents)) {
@@ -721,18 +1027,6 @@ export default function App() {
     );
   };
 
-  const handleDeleteAllPMServices = () => {
-    const count = workbookRef.current.pmServices.length;
-    if (count === 0) return;
-    applyWorkbookEdit((prev) => ({
-      ...prev,
-      pmSyncDisabled: true,
-      suppressedPmUnits: undefined,
-      pmServices: [],
-    }));
-    showToast('success', `Deleted all ${count} PM Service Schedule records.`);
-  };
-
   const handleUpdateMasterUnit = (
     unitId: string,
     patch: Partial<MasterUnit>
@@ -822,33 +1116,6 @@ export default function App() {
     );
   };
 
-  const handleDeleteAllBreakdowns = () => {
-    const count = workbookRef.current.breakdowns.length;
-    if (count === 0) return;
-    applyWorkbookEdit((prev) => ({
-      ...prev,
-      breakdowns: [],
-    }));
-    showToast('success', `Deleted all ${count} Daily Breakdown (BD) records.`);
-  };
-
-  const handleDeleteAllBDAndPM = () => {
-    const bdCount = workbookRef.current.breakdowns.length;
-    const pmCount = workbookRef.current.pmServices.length;
-    if (bdCount === 0 && pmCount === 0) return;
-    applyWorkbookEdit((prev) => ({
-      ...prev,
-      breakdowns: [],
-      pmServices: [],
-      pmSyncDisabled: true,
-      suppressedPmUnits: undefined,
-    }));
-    showToast(
-      'success',
-      `Deleted all ${bdCount} Breakdown (BD) and ${pmCount} PM Service records.`
-    );
-  };
-
   return (
     <div className="min-h-screen flex bg-[#EBF0F4] text-slate-900">
       <SidebarNav
@@ -868,6 +1135,12 @@ export default function App() {
           onImportExcel={handleImportExcel}
           onExportExcel={handleExportExcel}
           onRefresh={handleRefreshData}
+          isUnlocked={isUnlocked}
+          onOpenSecurityUnlock={() => setShowSecurityModal(true)}
+          onLockSecurity={handleLockSecurity}
+          userEmail={user?.email}
+          userPhotoURL={user?.photoURL}
+          onSignOut={() => void signOutUser()}
         />
 
         {activeTab === 'DOCUMENTS' ? (
@@ -924,6 +1197,43 @@ export default function App() {
       )}
 
       <main className="flex-1 w-full px-3 sm:px-5 py-5">
+        {cloudReady && workspaceExists === false && (
+          <div className="mb-5 bg-white border-2 border-[#FFC000] rounded-lg p-4 flex flex-wrap items-center justify-between gap-4 shadow-xs no-print">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-md bg-[#FFFBEB] text-[#B45309] flex items-center justify-center shrink-0">
+                <CloudUpload className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-sm font-bold text-slate-900">
+                  Set up your live cloud register ({user?.email})
+                </h2>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  This Gmail account does not have cloud data yet. Save the current fleet data to your live database or start empty and import your Excel workbook.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={cloudBusy}
+                onClick={() => void handleUploadLocalToCloud()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#FFC000] hover:bg-[#E6AD00] text-slate-950 border-b-2 border-[#B38600] rounded-md cursor-pointer disabled:opacity-60"
+              >
+                {cloudBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Save Current Data to Cloud</span>
+              </button>
+              <button
+                type="button"
+                disabled={cloudBusy}
+                onClick={() => void handleStartEmptyCloud()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 rounded-md cursor-pointer disabled:opacity-60"
+              >
+                <span>Start Empty</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         {activeTab === 'DASHBOARD' && (
           <ExecutiveDashboard
             data={workbook}
@@ -944,6 +1254,7 @@ export default function App() {
             filters={filters}
             alertFilter={docAlertFilter}
             highlightedTarget={highlightedTarget}
+            isUnlocked={isUnlocked}
             onClearHighlight={() => setHighlightedTarget(null)}
             onUpdateDocumentDate={handleUpdateDocumentDate}
             onUpdateDocumentRecord={handleUpdateDocumentRecord}
@@ -957,6 +1268,7 @@ export default function App() {
           <MasterFleetView
             data={workbook}
             filters={filters}
+            isUnlocked={isUnlocked}
             onUpdateMasterUnit={handleUpdateMasterUnit}
             onAddMasterUnit={handleAddMasterUnit}
             onDeleteMasterUnits={handleDeleteMasterUnits}
@@ -968,8 +1280,10 @@ export default function App() {
           <PMServiceView
             data={workbook}
             filters={filters}
+            isUnlocked={isUnlocked}
             onUpdatePMService={handleUpdatePMService}
             onAddPMService={handleAddPMService}
+            onDeletePMServices={handleDeletePMServices}
             onImportPMServices={handleImportPMServices}
           />
         )}
@@ -978,25 +1292,49 @@ export default function App() {
           <BreakdownTrackerView
             data={workbook}
             filters={filters}
+            isUnlocked={isUnlocked}
             onAddBreakdown={handleAddBreakdown}
             onUpdateBreakdown={handleUpdateBreakdown}
-          />
-        )}
-
-        {activeTab === 'BD & PM DELETE' && (
-          <BDPMDeleteManagerView
-            data={workbook}
-            filters={filters}
             onDeleteBreakdowns={handleDeleteBreakdowns}
-            onDeleteAllBreakdowns={handleDeleteAllBreakdowns}
-            onDeletePMServices={handleDeletePMServices}
-            onDeleteAllPMServices={handleDeleteAllPMServices}
-            onDeleteAllBDAndPM={handleDeleteAllBDAndPM}
           />
         )}
       </main>
       </div>
+      <SecurityUnlockModal
+        open={showSecurityModal}
+        onClose={() => setShowSecurityModal(false)}
+        onVerify={handleVerifySecurityPassword}
+      />
       <OfflineIndicator />
     </div>
+  );
+}
+
+function AuthenticatedApp() {
+  const { user, authReady } = useAuth();
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[#EBF0F4] text-slate-700">
+        <Loader2 className="w-6 h-6 animate-spin text-[#B45309]" aria-hidden="true" />
+        <p className="text-sm font-medium">Loading Fleet Register...</p>
+      </div>
+    );
+  }
+
+  if (!user || !user.emailVerified) {
+    return <AuthGateScreen />;
+  }
+
+  return <FleetRegisterApp />;
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AuthProvider>
+        <AuthenticatedApp />
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

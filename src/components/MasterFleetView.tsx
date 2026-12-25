@@ -32,6 +32,7 @@ import {
 interface MasterFleetViewProps {
   data: FleetWorkbookData;
   filters: GlobalFilters;
+  isUnlocked: boolean;
   onUpdateMasterUnit: (unitId: string, patch: Partial<MasterUnit>) => void;
   onAddMasterUnit: (unit: Omit<MasterUnit, 'id' | 'slNo'>) => void;
   onDeleteMasterUnits: (unitIds: string[]) => void;
@@ -134,6 +135,7 @@ function getColumnSortValue(
 export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
   data,
   filters,
+  isUnlocked,
   onUpdateMasterUnit,
   onAddMasterUnit,
   onDeleteMasterUnits,
@@ -541,12 +543,15 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             Showing <span className="font-mono-tabular font-semibold text-slate-700">{filteredMaster.length}</span> of{' '}
-            <span className="font-mono-tabular font-semibold text-slate-700">{globalFilteredRows.length}</span> units · Use column header filter arrows to sort/filter, or use Edit / Delete actions on any row.
+            <span className="font-mono-tabular font-semibold text-slate-700">{globalFilteredRows.length}</span> units ·{' '}
+            {isUnlocked
+              ? 'Use column header filter arrows to sort/filter, or use Edit / Delete actions on any row.'
+              : 'Use column header filter arrows to sort/filter.'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {selectedIds.length > 0 && (
+          {isUnlocked && selectedIds.length > 0 && (
             <div className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-[#FFFBEB] border border-[#FFC000]">
               <span className="text-xs font-bold text-slate-900 font-mono-tabular">
                 {selectedIds.length} selected
@@ -586,37 +591,41 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
             </button>
           )}
 
-          <input
-            ref={masterImportInputRef}
-            type="file"
-            accept=".xlsx,.xls,.csv"
-            multiple
-            onChange={(e) => {
-              const files = e.target.files ? Array.from(e.target.files) : [];
-              if (files.length > 0) {
-                onImportMasterList(files);
-                e.target.value = '';
-              }
-            }}
-            className="hidden"
-            aria-label="Import Master Fleet List Excel or CSV files"
-          />
-          <button
-            type="button"
-            onClick={() => masterImportInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 rounded-md transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <Upload className="w-3.5 h-3.5 text-slate-700" aria-hidden="true" />
-            <span>Import Master List (.xlsx/.csv)</span>
-          </button>
-          <button
-            type="button"
-            onClick={openAddModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#FFC000] hover:bg-[#E6AD00] text-slate-950 border-b-2 border-[#B38600] rounded-md transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>Add Master Unit</span>
-          </button>
+          {isUnlocked && (
+            <>
+              <input
+                ref={masterImportInputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                multiple
+                onChange={(e) => {
+                  const files = e.target.files ? Array.from(e.target.files) : [];
+                  if (files.length > 0) {
+                    onImportMasterList(files);
+                    e.target.value = '';
+                  }
+                }}
+                className="hidden"
+                aria-label="Import Master Fleet List Excel or CSV files"
+              />
+              <button
+                type="button"
+                onClick={() => masterImportInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5 text-slate-700" aria-hidden="true" />
+                <span>Import Master List (.xlsx/.csv)</span>
+              </button>
+              <button
+                type="button"
+                onClick={openAddModal}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#FFC000] hover:bg-[#E6AD00] text-slate-950 border-b-2 border-[#B38600] rounded-md transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                <span>Add Master Unit</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -626,21 +635,23 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
           <table className="w-max min-w-full text-[11px] border-collapse">
             <thead className="sticky top-0 z-20 bg-[#FFC000] text-slate-950 border-b-2 border-[#C79200]">
               <tr>
-                <th className="sticky top-0 left-0 z-30 bg-[#FFC000] py-2 px-2.5 w-10 text-center border-r border-slate-900/15 select-none">
-                  <label
-                    className="inline-flex items-center justify-center cursor-pointer"
-                    title="Select all visible rows"
-                  >
-                    <input
-                      ref={selectAllRef}
-                      type="checkbox"
-                      checked={allVisibleSelected}
-                      onChange={toggleSelectAllVisible}
-                      aria-label="Select all visible rows"
-                      className="w-3.5 h-3.5 rounded border-slate-700 text-slate-950 accent-slate-950 cursor-pointer"
-                    />
-                  </label>
-                </th>
+                {isUnlocked && (
+                  <th className="sticky top-0 left-0 z-30 bg-[#FFC000] py-2 px-2.5 w-10 text-center border-r border-slate-900/15 select-none">
+                    <label
+                      className="inline-flex items-center justify-center cursor-pointer"
+                      title="Select all visible rows"
+                    >
+                      <input
+                        ref={selectAllRef}
+                        type="checkbox"
+                        checked={allVisibleSelected}
+                        onChange={toggleSelectAllVisible}
+                        aria-label="Select all visible rows"
+                        className="w-3.5 h-3.5 rounded border-slate-700 text-slate-950 accent-slate-950 cursor-pointer"
+                      />
+                    </label>
+                  </th>
+                )}
 
                 {MASTER_COLUMNS.map((col, colIdx) => {
                   const isFiltered = columnFilters[col.key] !== undefined;
@@ -856,16 +867,18 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
                   );
                 })}
 
-                <th className="sticky top-0 right-0 z-30 bg-[#FFC000] py-2 px-2.5 min-w-[84px] text-center font-semibold whitespace-nowrap border-l border-slate-900/15 shadow-[-2px_0_4px_-2px_rgba(0,0,0,0.12)] select-none">
-                  ACTION
-                </th>
+                {isUnlocked && (
+                  <th className="sticky top-0 right-0 z-30 bg-[#FFC000] py-2 px-2.5 min-w-[84px] text-center font-semibold whitespace-nowrap border-l border-slate-900/15 shadow-[-2px_0_4px_-2px_rgba(0,0,0,0.12)] select-none">
+                    ACTION
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
               {filteredMaster.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={MASTER_COLUMNS.length + 2}
+                    colSpan={MASTER_COLUMNS.length + (isUnlocked ? 2 : 0)}
                     className="py-12 text-center text-sm text-slate-500"
                   >
                     No master fleet assets match the current filters.
@@ -874,7 +887,7 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
               ) : (
                 filteredMaster.map((row, idx) => {
                   const { master: m, resolvedType, fleetDisplay } = row;
-                  const isSelected = selectedIdSet.has(m.id);
+                  const isSelected = isUnlocked && selectedIdSet.has(m.id);
                   const stickyCellBg = isSelected
                     ? 'bg-[#FFFBEB]'
                     : 'bg-white group-hover:bg-[#F4F7FA]';
@@ -886,17 +899,19 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
                         isSelected ? 'bg-[#FFFBEB]/80' : 'hover:bg-[#F4F7FA]'
                       }`}
                     >
-                      <td
-                        className={`sticky left-0 z-10 py-1.5 px-2.5 text-center border-r border-slate-100 ${stickyCellBg}`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => toggleSelectRow(m.id)}
-                          aria-label={`Select unit ${fleetDisplay !== 'NIL' ? fleetDisplay : m.regNo}`}
-                          className="w-3.5 h-3.5 rounded border-slate-300 text-[#0284C7] accent-[#0284C7] cursor-pointer"
-                        />
-                      </td>
+                      {isUnlocked && (
+                        <td
+                          className={`sticky left-0 z-10 py-1.5 px-2.5 text-center border-r border-slate-100 ${stickyCellBg}`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleSelectRow(m.id)}
+                            aria-label={`Select unit ${fleetDisplay !== 'NIL' ? fleetDisplay : m.regNo}`}
+                            className="w-3.5 h-3.5 rounded border-slate-300 text-[#0284C7] accent-[#0284C7] cursor-pointer"
+                          />
+                        </td>
+                      )}
                       <td className="py-1.5 px-2 text-center font-mono-tabular text-slate-500 whitespace-nowrap">
                         {idx + 1}
                       </td>
@@ -935,6 +950,21 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
                           const normalizedStatus = normalizeEquipmentStatus(
                             m.equipmentStatus
                           );
+                          const badgeCls =
+                            normalizedStatus === 'BD'
+                              ? 'bg-[#FEF2F2] text-[#DC2626] border-red-200'
+                              : normalizedStatus === 'Stand By'
+                                ? 'bg-[#FFFBEB] text-[#D97706] border-amber-200'
+                                : 'bg-[#F0FDF4] text-[#16A34A] border-emerald-200';
+                          if (!isUnlocked) {
+                            return (
+                              <span
+                                className={`inline-block px-1.5 py-0.5 text-[10px] font-semibold rounded border ${badgeCls}`}
+                              >
+                                {normalizedStatus}
+                              </span>
+                            );
+                          }
                           return (
                             <select
                               aria-label={`Equipment Status for ${fleetDisplay}`}
@@ -944,13 +974,7 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
                                   equipmentStatus: e.target.value,
                                 })
                               }
-                              className={`w-full px-1.5 py-0.5 text-[11px] font-semibold rounded border focus:outline-none cursor-pointer ${
-                                normalizedStatus === 'BD'
-                                  ? 'bg-[#FEF2F2] text-[#DC2626] border-red-200'
-                                  : normalizedStatus === 'Stand By'
-                                    ? 'bg-[#FFFBEB] text-[#D97706] border-amber-200'
-                                    : 'bg-[#F0FDF4] text-[#16A34A] border-emerald-200'
-                              }`}
+                              className={`w-full px-1.5 py-0.5 text-[11px] font-semibold rounded border focus:outline-none cursor-pointer ${badgeCls}`}
                             >
                               <option value="AV">AV</option>
                               <option value="BD">BD</option>
@@ -960,95 +984,127 @@ export const MasterFleetView: React.FC<MasterFleetViewProps> = ({
                         })()}
                       </td>
                       <td className="py-1 px-1.5 border-l border-slate-100">
-                        <input
-                          type="text"
-                          value={m.project}
-                          onChange={(e) =>
-                            onUpdateMasterUnit(m.id, {
-                              project: e.target.value,
-                            })
-                          }
-                          aria-label={`Project for ${fleetDisplay}`}
-                          className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#0096D1] rounded focus:outline-none truncate"
-                        />
+                        {isUnlocked ? (
+                          <input
+                            type="text"
+                            value={m.project}
+                            onChange={(e) =>
+                              onUpdateMasterUnit(m.id, {
+                                project: e.target.value,
+                              })
+                            }
+                            aria-label={`Project for ${fleetDisplay}`}
+                            className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#0096D1] rounded focus:outline-none truncate"
+                          />
+                        ) : (
+                          <span className="block px-1 py-0.5 text-[11px] text-slate-700 truncate">
+                            {m.project || '—'}
+                          </span>
+                        )}
                       </td>
                       <td className="py-1 px-1.5 border-l border-slate-100">
-                        <input
-                          type="text"
-                          value={m.avLocation}
-                          onChange={(e) =>
-                            onUpdateMasterUnit(m.id, {
-                              avLocation: e.target.value,
-                            })
-                          }
-                          aria-label={`AV Location for ${fleetDisplay}`}
-                          className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#0096D1] rounded focus:outline-none truncate"
-                        />
+                        {isUnlocked ? (
+                          <input
+                            type="text"
+                            value={m.avLocation}
+                            onChange={(e) =>
+                              onUpdateMasterUnit(m.id, {
+                                avLocation: e.target.value,
+                              })
+                            }
+                            aria-label={`AV Location for ${fleetDisplay}`}
+                            className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#0096D1] rounded focus:outline-none truncate"
+                          />
+                        ) : (
+                          <span className="block px-1 py-0.5 text-[11px] text-slate-700 truncate">
+                            {m.avLocation || '—'}
+                          </span>
+                        )}
                       </td>
                       <td className="py-1 px-1.5 border-l border-slate-100">
-                        <input
-                          type="text"
-                          value={m.firstConfirmedBy}
-                          onChange={(e) =>
-                            onUpdateMasterUnit(m.id, {
-                              firstConfirmedBy: e.target.value,
-                            })
-                          }
-                          aria-label={`1st Confirmed By for ${fleetDisplay}`}
-                          className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#0096D1] rounded focus:outline-none truncate"
-                        />
+                        {isUnlocked ? (
+                          <input
+                            type="text"
+                            value={m.firstConfirmedBy}
+                            onChange={(e) =>
+                              onUpdateMasterUnit(m.id, {
+                                firstConfirmedBy: e.target.value,
+                              })
+                            }
+                            aria-label={`1st Confirmed By for ${fleetDisplay}`}
+                            className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#0096D1] rounded focus:outline-none truncate"
+                          />
+                        ) : (
+                          <span className="block px-1 py-0.5 text-[11px] text-slate-700 truncate">
+                            {m.firstConfirmedBy || '—'}
+                          </span>
+                        )}
                       </td>
                       <td className="py-1 px-1.5 border-l border-slate-100">
-                        <input
-                          type="text"
-                          value={m.secondConfirmedBy}
-                          onChange={(e) =>
-                            onUpdateMasterUnit(m.id, {
-                              secondConfirmedBy: e.target.value,
-                            })
-                          }
-                          aria-label={`2nd Confirmed By for ${fleetDisplay}`}
-                          className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#0096D1] rounded focus:outline-none truncate"
-                        />
+                        {isUnlocked ? (
+                          <input
+                            type="text"
+                            value={m.secondConfirmedBy}
+                            onChange={(e) =>
+                              onUpdateMasterUnit(m.id, {
+                                secondConfirmedBy: e.target.value,
+                              })
+                            }
+                            aria-label={`2nd Confirmed By for ${fleetDisplay}`}
+                            className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#0096D1] rounded focus:outline-none truncate"
+                          />
+                        ) : (
+                          <span className="block px-1 py-0.5 text-[11px] text-slate-700 truncate">
+                            {m.secondConfirmedBy || '—'}
+                          </span>
+                        )}
                       </td>
                       <td className="py-1 px-1.5 border-l border-slate-100">
-                        <input
-                          type="text"
-                          value={m.remark}
-                          placeholder="Remark..."
-                          onChange={(e) =>
-                            onUpdateMasterUnit(m.id, {
-                              remark: e.target.value,
-                            })
-                          }
-                          aria-label={`Remark for ${fleetDisplay}`}
-                          className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#0096D1] rounded focus:outline-none truncate"
-                        />
+                        {isUnlocked ? (
+                          <input
+                            type="text"
+                            value={m.remark}
+                            placeholder="Remark..."
+                            onChange={(e) =>
+                              onUpdateMasterUnit(m.id, {
+                                remark: e.target.value,
+                              })
+                            }
+                            aria-label={`Remark for ${fleetDisplay}`}
+                            className="w-full min-w-0 px-1 py-0.5 text-[11px] bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-[#0096D1] rounded focus:outline-none truncate"
+                          />
+                        ) : (
+                          <span className="block px-1 py-0.5 text-[11px] text-slate-700 truncate">
+                            {m.remark || '—'}
+                          </span>
+                        )}
                       </td>
-                      <td
-                        className={`sticky right-0 z-10 py-1 px-2 text-center whitespace-nowrap border-l border-slate-200 shadow-[-2px_0_4px_-2px_rgba(0,0,0,0.08)] ${stickyCellBg}`}
-                      >
-                        <div className="inline-flex items-center justify-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(row)}
-                            title="Edit row"
-                            aria-label={`Edit ${fleetDisplay !== 'NIL' ? fleetDisplay : m.regNo}`}
-                            className="p-1.5 rounded text-[#0284C7] hover:bg-[#E0F2FE] hover:text-[#0369A1] transition-colors cursor-pointer"
-                          >
-                            <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => requestDeleteSingle(row)}
-                            title="Delete row"
-                            aria-label={`Delete ${fleetDisplay !== 'NIL' ? fleetDisplay : m.regNo}`}
-                            className="p-1.5 rounded text-red-600 hover:bg-red-50 hover:text-red-700 transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          </button>
-                        </div>
-                      </td>
+                      {isUnlocked && (
+                        <td
+                          className={`sticky right-0 z-10 py-1 px-2 text-center whitespace-nowrap border-l border-slate-200 shadow-[-2px_0_4px_-2px_rgba(0,0,0,0.08)] ${stickyCellBg}`}
+                        >
+                          <div className="inline-flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(row)}
+                              title="Edit row"
+                              aria-label={`Edit ${fleetDisplay !== 'NIL' ? fleetDisplay : m.regNo}`}
+                              className="p-1.5 rounded text-[#0284C7] hover:bg-[#E0F2FE] hover:text-[#0369A1] transition-colors cursor-pointer"
+                            >
+                              <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => requestDeleteSingle(row)}
+                              title="Delete row"
+                              aria-label={`Delete ${fleetDisplay !== 'NIL' ? fleetDisplay : m.regNo}`}
+                              className="p-1.5 rounded text-red-600 hover:bg-red-50 hover:text-red-700 transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })

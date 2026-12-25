@@ -1,0 +1,232 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated Google/Gmail user profile metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified Gmail/Google account email address."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "User display name from Google account."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Profile photo URL from Google account."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when user profile was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when user profile was last updated."
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "WorkspaceMeta": {
+      "title": "WorkspaceMeta",
+      "description": "Fleet Register workspace metadata and PM sync preferences owned by one authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "sourceFileName": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Most recently imported workbook filename."
+        },
+        "lastImportedAt": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "ISO timestamp of most recent workbook import."
+        },
+        "pmSyncDisabled": {
+          "type": "boolean",
+          "description": "Disables automatic STS fleet regeneration into PM Service after Delete All."
+        },
+        "suppressedPmUnits": {
+          "type": "array",
+          "description": "Bounded list (max 500) of explicitly deleted PM unit numbers."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when workspace was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when workspace was last updated."
+        }
+      },
+      "required": ["ownerId", "createdAt", "updatedAt"]
+    },
+    "MasterUnit": {
+      "title": "MasterUnit",
+      "description": "A single vehicle or equipment unit in the Master Fleet List.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slNo": { "type": "integer" },
+        "company": { "type": "string", "maxLength": 150 },
+        "fleetNo": { "type": "string", "maxLength": 60 },
+        "unitNumber": { "type": "string", "maxLength": 60 },
+        "regNo": { "type": "string", "maxLength": 60 },
+        "serialNumber": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 240 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "STATIC EQUIPMENT",
+            "LIGHT VEHICLE",
+            "HEAVY VEHICLE",
+            "MOBILE EARTH MOVING EQUIPMENT",
+            "EARTH MOVING EQUIPMENT"
+          ]
+        },
+        "equipmentType": { "type": "string", "maxLength": 60 },
+        "equipmentStatus": { "type": "string", "maxLength": 60 },
+        "branchPlant": { "type": "string", "maxLength": 60 },
+        "businessUnit": { "type": "string", "maxLength": 80 },
+        "location": { "type": "string", "maxLength": 120 },
+        "project": { "type": "string", "maxLength": 120 },
+        "avLocation": { "type": "string", "maxLength": 120 },
+        "firstConfirmedBy": { "type": "string", "maxLength": 100 },
+        "secondConfirmedBy": { "type": "string", "maxLength": 100 },
+        "remark": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "slNo", "company", "unitNumber", "regNo", "serialNumber", "description", "category", "equipmentType", "equipmentStatus", "branchPlant", "businessUnit", "location", "project", "avLocation", "firstConfirmedBy", "secondConfirmedBy", "remark", "createdAt", "updatedAt"]
+    },
+    "DocumentRecord": {
+      "title": "DocumentRecord",
+      "description": "A single unit row in the Document Register containing expiry dates across compliance document types.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slNo": { "type": "integer" },
+        "branch": { "type": "string", "maxLength": 60 },
+        "company": { "type": "string", "maxLength": 150 },
+        "unitNumber": { "type": "string", "maxLength": 60 },
+        "regNo": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 240 },
+        "make": { "type": "string", "maxLength": 80 },
+        "hireSub": { "type": "string", "maxLength": 60 },
+        "category": { "type": "string", "maxLength": 80 },
+        "model": { "type": "string", "maxLength": 80 },
+        "ivmsInstalledBy": { "type": "string", "maxLength": 100 },
+        "dfmsInstalledBy2": { "type": "string", "maxLength": 100 },
+        "mobDate": { "type": "string", "maxLength": 40 },
+        "docs": { "type": "object", "description": "Native map of compliance document type keys to expiry date strings or '*'." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "slNo", "company", "unitNumber", "regNo", "description", "docs", "createdAt", "updatedAt"]
+    },
+    "PMServiceRecord": {
+      "title": "PMServiceRecord",
+      "description": "A single preventive maintenance service schedule record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slNo": { "type": "integer" },
+        "branch": { "type": "string", "maxLength": 60 },
+        "unitNumber": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 240 },
+        "equipmentStatus": { "type": "string", "maxLength": 60 },
+        "avLocation": { "type": "string", "maxLength": 120 },
+        "secondConfirmedBy": { "type": "string", "maxLength": 100 },
+        "lastPmDate": { "type": "string", "maxLength": 40 },
+        "nextPmDate": { "type": "string", "maxLength": 40 },
+        "nextPmType": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["PENDING", "COMPLETED"] },
+        "remark": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "slNo", "unitNumber", "description", "equipmentStatus", "avLocation", "secondConfirmedBy", "lastPmDate", "nextPmDate", "nextPmType", "status", "remark", "createdAt", "updatedAt"]
+    },
+    "BreakdownRecord": {
+      "title": "BreakdownRecord",
+      "description": "A single daily breakdown tracker ticket.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "srNo": { "type": "integer" },
+        "fleetCode": { "type": "string", "maxLength": 60 },
+        "makeModel": { "type": "string", "maxLength": 200 },
+        "repairType": { "type": "string", "enum": ["MIN", "MJR", "Accident"] },
+        "repairDescription": { "type": "string", "maxLength": 500 },
+        "dateBD": { "type": "string", "maxLength": 40 },
+        "dateIn": { "type": "string", "maxLength": 40 },
+        "repairLocation": { "type": "string", "maxLength": 120 },
+        "byVendorWs": { "type": "string", "maxLength": 120 },
+        "branchPlant": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["UP", "WC"] },
+        "remarks": { "type": "string", "maxLength": 500 },
+        "bdClosedDate": { "type": "string", "maxLength": 40 },
+        "normalBreakdownDays": { "type": "number" },
+        "demobBDDays": { "type": "number" },
+        "totalBreakdownDays": { "type": "number" },
+        "brNumber": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "srNo", "fleetCode", "makeModel", "repairType", "repairDescription", "dateBD", "dateIn", "repairLocation", "branchPlant", "status", "remarks", "bdClosedDate", "normalBreakdownDays", "demobBDDays", "totalBreakdownDays", "brNumber", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private owner-only profile document storing Google/Gmail account metadata."
+    },
+    "/workspaces/{ownerId}": {
+      "schema": { "$ref": "#/entities/WorkspaceMeta" },
+      "description": "Root workspace metadata document for a single authenticated Gmail account."
+    },
+    "/workspaces/{ownerId}/masterUnits/{unitId}": {
+      "schema": { "$ref": "#/entities/MasterUnit" },
+      "description": "Individual Master Fleet List unit records scoped to the owner workspace."
+    },
+    "/workspaces/{ownerId}/documentRecords/{docId}": {
+      "schema": { "$ref": "#/entities/DocumentRecord" },
+      "description": "Individual Document Register rows scoped to the owner workspace."
+    },
+    "/workspaces/{ownerId}/pmServices/{pmId}": {
+      "schema": { "$ref": "#/entities/PMServiceRecord" },
+      "description": "Individual PM Service Schedule records scoped to the owner workspace."
+    },
+    "/workspaces/{ownerId}/breakdowns/{bdId}": {
+      "schema": { "$ref": "#/entities/BreakdownRecord" },
+      "description": "Individual Daily Breakdown Tracker tickets scoped to the owner workspace."
+    }
+  }
+}

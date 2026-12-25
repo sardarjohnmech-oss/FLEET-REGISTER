@@ -7,7 +7,6 @@ import {
   Edit3,
   FileDown,
   Printer,
-  SquarePlus,
   Wrench,
   X,
 } from 'lucide-react';
@@ -35,6 +34,7 @@ import {
   resolvePMBranch,
 } from '../utils/fleetEngine';
 import { exportMatchingRecordsPdf } from '../utils/pdfExport';
+import { HangingKpiCurtain, HangingTagItem } from './HangingKpiCurtain';
 
 const CATEGORY_THUMBNAILS: Record<
   FleetCategory,
@@ -198,220 +198,92 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
   const monthHeading = `${MONTH_NAMES[filters.month]} ${filters.year}`;
   const shortMonthHeading = `${MONTH_NAMES[filters.month].slice(0, 3)} ${filters.year}`;
 
+  const hangingKpiItems: HangingTagItem[] = [
+    {
+      id: 'total-units',
+      topLeftLabel: 'Master',
+      topRightLabel: filters.branch === 'ALL' ? 'All Branches' : filters.branch,
+      value: metrics.totalUnits,
+      unitLabel: 'Units',
+      title: 'Total Units',
+      subtitle:
+        filters.equipmentType === 'ALL'
+          ? 'Filtered by branch, vendor & type'
+          : `Type: ${filters.equipmentType}`,
+      accentHex: '#EA6C00',
+      accentHoverHex: '#D46100',
+      onClick: () => onNavigateTab('MASTER'),
+    },
+    {
+      id: 'units-expiring',
+      topLeftLabel: 'Fleet',
+      topRightLabel: shortMonthHeading,
+      value: metrics.unitsWithExpiryInMonth,
+      unitLabel: 'Units',
+      title: `Units Expiring (${MONTH_NAMES[filters.month].slice(0, 3)})`,
+      subtitle: '≥ 1 document due',
+      accentHex: '#3F78B8',
+      accentHoverHex: '#3567A0',
+      onClick: () => handleMatrixCellClick('ALL', 'Expiring in month'),
+    },
+    {
+      id: 'docs-expiring',
+      topLeftLabel: 'Current',
+      topRightLabel: shortMonthHeading,
+      value: metrics.docsExpiringInMonth,
+      unitLabel: 'Documents',
+      title: 'Docs Expiring in Month',
+      subtitle: `Due in ${monthHeading}`,
+      accentHex: '#0099D4',
+      accentHoverHex: '#0082B5',
+      isSelected: filters.listStatus === 'Expiring in month',
+      onClick: () => handleKpiSelectBucket('Expiring in month'),
+    },
+    {
+      id: 'expired-before',
+      topLeftLabel: 'Overdue',
+      topRightLabel: `Before ${MONTH_NAMES[filters.month].slice(0, 3)}`,
+      value: metrics.expiredBeforeMonth,
+      unitLabel: 'Documents',
+      title: 'Expired Before Month',
+      subtitle: 'Overdue prior to start',
+      accentHex: '#0E947A',
+      accentHoverHex: '#0B7D67',
+      isSelected: filters.listStatus === 'Expired before month',
+      onClick: () => handleKpiSelectBucket('Expired before month'),
+    },
+    {
+      id: 'expiring-next',
+      topLeftLabel: 'Upcoming',
+      topRightLabel: nextMonthLabel,
+      value: metrics.expiringNextMonth,
+      unitLabel: 'Documents',
+      title: 'Expiring Next Month',
+      subtitle: `Due in ${nextMonthLabel}`,
+      accentHex: '#E58E00',
+      accentHoverHex: '#CC7E00',
+      isSelected: filters.listStatus === 'Expiring next month',
+      onClick: () => handleKpiSelectBucket('Expiring next month'),
+    },
+    {
+      id: 'valid-later',
+      topLeftLabel: 'Compliant',
+      topRightLabel: `After ${nextMonthLabel}`,
+      value: metrics.validLater,
+      unitLabel: 'Documents',
+      title: 'Valid Later',
+      subtitle: `Beyond ${nextMonthLabel}`,
+      accentHex: '#3EA33A',
+      accentHoverHex: '#348E31',
+      isSelected: filters.listStatus === 'Valid later',
+      onClick: () => handleKpiSelectBucket('Valid later'),
+    },
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Top 6 KPI Cards */}
-      <section aria-label="Executive KPI Summary" className="no-print">
-        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
-          {/* 1. Total Units */}
-          <button
-            type="button"
-            onClick={() => onNavigateTab('MASTER')}
-            className="text-left bg-white border border-slate-200/90 hover:border-[#EA6C00] rounded-md overflow-hidden shadow-[0_1px_2px_rgba(11,62,94,0.06)] flex flex-col justify-between transition-all cursor-pointer group"
-          >
-            <div className="px-3.5 pt-2.5 pb-4">
-              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
-                <span className="font-medium truncate">Master</span>
-                <span className="font-mono-tabular truncate">
-                  {filters.branch === 'ALL' ? 'All Branches' : filters.branch}
-                </span>
-              </div>
-              <div className="mt-2.5 text-center">
-                <div className="text-3xl font-bold text-[#334155] font-mono-tabular leading-none">
-                  {metrics.totalUnits}
-                </div>
-                <div className="mt-1 text-[11px] text-slate-400">Units</div>
-              </div>
-            </div>
-            <div className="px-3.5 py-2 bg-[#EA6C00] group-hover:bg-[#D46100] text-white flex items-center justify-between gap-2 transition-colors">
-              <div className="min-w-0">
-                <div className="text-xs font-bold leading-tight truncate">
-                  Total Units
-                </div>
-                <div className="text-[11px] text-white/90 leading-tight truncate mt-0.5">
-                  {filters.equipmentType === 'ALL'
-                    ? 'Filtered by branch, vendor & type'
-                    : `Type: ${filters.equipmentType}`}
-                </div>
-              </div>
-              <SquarePlus className="w-4 h-4 shrink-0 text-white" aria-hidden="true" />
-            </div>
-          </button>
-
-          {/* 2. Units Expiring in Month */}
-          <button
-            type="button"
-            onClick={() => handleMatrixCellClick('ALL', 'Expiring in month')}
-            className="text-left bg-white border border-slate-200/90 hover:border-[#3F78B8] rounded-md overflow-hidden shadow-[0_1px_2px_rgba(11,62,94,0.06)] flex flex-col justify-between transition-all cursor-pointer group"
-          >
-            <div className="px-3.5 pt-2.5 pb-4">
-              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
-                <span className="font-medium truncate">Fleet</span>
-                <span className="font-mono-tabular truncate">{shortMonthHeading}</span>
-              </div>
-              <div className="mt-2.5 text-center">
-                <div className="text-3xl font-bold text-[#334155] font-mono-tabular leading-none">
-                  {metrics.unitsWithExpiryInMonth}
-                </div>
-                <div className="mt-1 text-[11px] text-slate-400">Units</div>
-              </div>
-            </div>
-            <div className="px-3.5 py-2 bg-[#3F78B8] group-hover:bg-[#3567A0] text-white flex items-center justify-between gap-2 transition-colors">
-              <div className="min-w-0">
-                <div className="text-xs font-bold leading-tight truncate">
-                  Units Expiring ({MONTH_NAMES[filters.month].slice(0, 3)})
-                </div>
-                <div className="text-[11px] text-white/90 leading-tight truncate mt-0.5">
-                  &ge; 1 document due
-                </div>
-              </div>
-              <SquarePlus className="w-4 h-4 shrink-0 text-white" aria-hidden="true" />
-            </div>
-          </button>
-
-          {/* 3. Docs Expiring in Month */}
-          <button
-            type="button"
-            onClick={() => handleKpiSelectBucket('Expiring in month')}
-            className={`text-left bg-white border rounded-md overflow-hidden shadow-[0_1px_2px_rgba(11,62,94,0.06)] flex flex-col justify-between transition-all cursor-pointer group ${
-              filters.listStatus === 'Expiring in month'
-                ? 'border-[#0099D4] ring-2 ring-[#0099D4]/30'
-                : 'border-slate-200/90 hover:border-[#0099D4]'
-            }`}
-          >
-            <div className="px-3.5 pt-2.5 pb-4">
-              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
-                <span className="font-medium truncate">Current</span>
-                <span className="font-mono-tabular truncate">{shortMonthHeading}</span>
-              </div>
-              <div className="mt-2.5 text-center">
-                <div className="text-3xl font-bold text-[#334155] font-mono-tabular leading-none">
-                  {metrics.docsExpiringInMonth}
-                </div>
-                <div className="mt-1 text-[11px] text-slate-400">Documents</div>
-              </div>
-            </div>
-            <div className="px-3.5 py-2 bg-[#0099D4] group-hover:bg-[#0082B5] text-white flex items-center justify-between gap-2 transition-colors">
-              <div className="min-w-0">
-                <div className="text-xs font-bold leading-tight truncate">
-                  Docs Expiring in Month
-                </div>
-                <div className="text-[11px] text-white/90 leading-tight truncate mt-0.5">
-                  Due in {monthHeading}
-                </div>
-              </div>
-              <SquarePlus className="w-4 h-4 shrink-0 text-white" aria-hidden="true" />
-            </div>
-          </button>
-
-          {/* 4. Expired Before Month */}
-          <button
-            type="button"
-            onClick={() => handleKpiSelectBucket('Expired before month')}
-            className={`text-left bg-white border rounded-md overflow-hidden shadow-[0_1px_2px_rgba(11,62,94,0.06)] flex flex-col justify-between transition-all cursor-pointer group ${
-              filters.listStatus === 'Expired before month'
-                ? 'border-[#0E947A] ring-2 ring-[#0E947A]/30'
-                : 'border-slate-200/90 hover:border-[#0E947A]'
-            }`}
-          >
-            <div className="px-3.5 pt-2.5 pb-4">
-              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
-                <span className="font-medium truncate">Overdue</span>
-                <span className="font-mono-tabular truncate">
-                  Before {MONTH_NAMES[filters.month].slice(0, 3)}
-                </span>
-              </div>
-              <div className="mt-2.5 text-center">
-                <div className="text-3xl font-bold text-[#334155] font-mono-tabular leading-none">
-                  {metrics.expiredBeforeMonth}
-                </div>
-                <div className="mt-1 text-[11px] text-slate-400">Documents</div>
-              </div>
-            </div>
-            <div className="px-3.5 py-2 bg-[#0E947A] group-hover:bg-[#0B7D67] text-white flex items-center justify-between gap-2 transition-colors">
-              <div className="min-w-0">
-                <div className="text-xs font-bold leading-tight truncate">
-                  Expired Before Month
-                </div>
-                <div className="text-[11px] text-white/90 leading-tight truncate mt-0.5">
-                  Overdue prior to start
-                </div>
-              </div>
-              <SquarePlus className="w-4 h-4 shrink-0 text-white" aria-hidden="true" />
-            </div>
-          </button>
-
-          {/* 5. Expiring Next Month */}
-          <button
-            type="button"
-            onClick={() => handleKpiSelectBucket('Expiring next month')}
-            className={`text-left bg-white border rounded-md overflow-hidden shadow-[0_1px_2px_rgba(11,62,94,0.06)] flex flex-col justify-between transition-all cursor-pointer group ${
-              filters.listStatus === 'Expiring next month'
-                ? 'border-[#E58E00] ring-2 ring-[#E58E00]/30'
-                : 'border-slate-200/90 hover:border-[#E58E00]'
-            }`}
-          >
-            <div className="px-3.5 pt-2.5 pb-4">
-              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
-                <span className="font-medium truncate">Upcoming</span>
-                <span className="font-mono-tabular truncate">{nextMonthLabel}</span>
-              </div>
-              <div className="mt-2.5 text-center">
-                <div className="text-3xl font-bold text-[#334155] font-mono-tabular leading-none">
-                  {metrics.expiringNextMonth}
-                </div>
-                <div className="mt-1 text-[11px] text-slate-400">Documents</div>
-              </div>
-            </div>
-            <div className="px-3.5 py-2 bg-[#E58E00] group-hover:bg-[#CC7E00] text-white flex items-center justify-between gap-2 transition-colors">
-              <div className="min-w-0">
-                <div className="text-xs font-bold leading-tight truncate">
-                  Expiring Next Month
-                </div>
-                <div className="text-[11px] text-white/90 leading-tight truncate mt-0.5">
-                  Due in {nextMonthLabel}
-                </div>
-              </div>
-              <SquarePlus className="w-4 h-4 shrink-0 text-white" aria-hidden="true" />
-            </div>
-          </button>
-
-          {/* 6. Valid Later */}
-          <button
-            type="button"
-            onClick={() => handleKpiSelectBucket('Valid later')}
-            className={`text-left bg-white border rounded-md overflow-hidden shadow-[0_1px_2px_rgba(11,62,94,0.06)] flex flex-col justify-between transition-all cursor-pointer group ${
-              filters.listStatus === 'Valid later'
-                ? 'border-[#3EA33A] ring-2 ring-[#3EA33A]/30'
-                : 'border-slate-200/90 hover:border-[#3EA33A]'
-            }`}
-          >
-            <div className="px-3.5 pt-2.5 pb-4">
-              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
-                <span className="font-medium truncate">Compliant</span>
-                <span className="font-mono-tabular truncate">After {nextMonthLabel}</span>
-              </div>
-              <div className="mt-2.5 text-center">
-                <div className="text-3xl font-bold text-[#334155] font-mono-tabular leading-none">
-                  {metrics.validLater}
-                </div>
-                <div className="mt-1 text-[11px] text-slate-400">Documents</div>
-              </div>
-            </div>
-            <div className="px-3.5 py-2 bg-[#3EA33A] group-hover:bg-[#348E31] text-white flex items-center justify-between gap-2 transition-colors">
-              <div className="min-w-0">
-                <div className="text-xs font-bold leading-tight truncate">
-                  Valid Later
-                </div>
-                <div className="text-[11px] text-white/90 leading-tight truncate mt-0.5">
-                  Beyond {nextMonthLabel}
-                </div>
-              </div>
-              <SquarePlus className="w-4 h-4 shrink-0 text-white" aria-hidden="true" />
-            </div>
-          </button>
-        </div>
-      </section>
+      {/* Top 6 KPI Hanging Curtain Tags */}
+      <HangingKpiCurtain items={hangingKpiItems} />
 
       {/* Sections A & B: Compliance Matrix + Fleet Category Distribution */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start no-print">

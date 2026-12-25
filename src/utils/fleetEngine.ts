@@ -393,9 +393,6 @@ export function getUniqueBranches(
     addBreakdownBranches();
   } else if (activeTab === 'DOWN LIST') {
     addDocumentBranches();
-  } else if (activeTab === 'BD & PM DELETE') {
-    addPMBranches();
-    addBreakdownBranches();
   } else {
     addMasterBranches();
     addDocumentBranches();

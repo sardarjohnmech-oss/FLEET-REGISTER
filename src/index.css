@@ -53,3 +53,82 @@
     print-color-adjust: exact;
   }
 }
+
+/* Curtain-screen hanging KPI tag airflow sway (compositor-only transform) */
+@keyframes tag-airflow-a {
+  0%, 100% {
+    transform: rotate(-1.35deg);
+  }
+  28% {
+    transform: rotate(0.95deg);
+  }
+  52% {
+    transform: rotate(-0.55deg);
+  }
+  76% {
+    transform: rotate(1.45deg);
+  }
+}
+
+@keyframes tag-airflow-b {
+  0%, 100% {
+    transform: rotate(1.2deg);
+  }
+  30% {
+    transform: rotate(-1.45deg);
+  }
+  58% {
+    transform: rotate(0.75deg);
+  }
+  82% {
+    transform: rotate(-0.65deg);
+  }
+}
+
+@keyframes tag-airflow-c {
+  0%, 100% {
+    transform: rotate(-0.9deg);
+  }
+  25% {
+    transform: rotate(1.3deg);
+  }
+  55% {
+    transform: rotate(-1.2deg);
+  }
+  80% {
+    transform: rotate(0.6deg);
+  }
+}
+
+.hanging-tag-sway {
+  transform-origin: 50% 0%;
+  will-change: transform;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.hanging-tag-sway-a {
+  animation: tag-airflow-a var(--sway-dur, 5.8s) ease-in-out var(--sway-delay, 0s) infinite;
+}
+
+.hanging-tag-sway-b {
+  animation: tag-airflow-b var(--sway-dur, 6.4s) ease-in-out var(--sway-delay, 0s) infinite;
+}
+
+.hanging-tag-sway-c {
+  animation: tag-airflow-c var(--sway-dur, 5.5s) ease-in-out var(--sway-delay, 0s) infinite;
+}
+
+.hanging-tag-sway:hover,
+.hanging-tag-sway:focus-within {
+  animation-play-state: paused;
+  transform: rotate(0deg) translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hanging-tag-sway-a,
+  .hanging-tag-sway-b,
+  .hanging-tag-sway-c {
+    animation: none;
+  }
+}
+

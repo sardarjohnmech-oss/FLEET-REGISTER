@@ -121,6 +121,7 @@ export interface BreakdownRecord {
   dateBD: string;
   dateIn: string;
   repairLocation: string;
+  byVendorWs?: string;
   branchPlant: string;
   status: BreakdownStatus;
   remarks: string;
@@ -160,8 +161,7 @@ export type ActiveTab =
   | 'DOCUMENTS'
   | 'MASTER'
   | 'PM SERVICE'
-  | 'BD'
-  | 'BD & PM DELETE';
+  | 'BD';
 
 export interface EnrichedDocumentUnit {
   docRecord: DocumentRecord;

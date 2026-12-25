@@ -1,0 +1,428 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Hardened Primitives ----
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId;
+    }
+
+    function hasValidStr(data, key, maxLen) {
+      return data[key] is string && data[key].size() <= maxLen;
+    }
+
+    function hasOptStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function hasOptBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    function hasOptStringList(data, key, maxItems) {
+      return !(key in data)
+        || (data[key] is list
+          && data[key].size() <= maxItems
+          && (data[key].size() == 0 || data[key][0] is string));
+    }
+
+    function isValidNum(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    function workspaceExists(ownerId) {
+      return existsAfter(/databases/$(database)/documents/workspaces/$(ownerId));
+    }
+
+    // ---- Entity Validation Blueprints ----
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && isValidId(data.uid)
+        && hasValidStr(data, 'email', 254)
+        && data.email.size() >= 3
+        && hasOptStr(data, 'displayName', 120)
+        && hasOptStr(data, 'photoURL', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceMeta(data, ownerId) {
+      return data.keys().hasAll(['ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId',
+          'sourceFileName',
+          'lastImportedAt',
+          'pmSyncDisabled',
+          'suppressedPmUnits',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == ownerId
+        && isValidId(data.ownerId)
+        && hasOptStr(data, 'sourceFileName', 200)
+        && hasOptStr(data, 'lastImportedAt', 64)
+        && hasOptBool(data, 'pmSyncDisabled')
+        && hasOptStringList(data, 'suppressedPmUnits', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMasterUnit(data, ownerId, unitId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'slNo', 'company', 'unitNumber', 'regNo',
+          'serialNumber', 'description', 'category', 'equipmentType',
+          'equipmentStatus', 'branchPlant', 'businessUnit', 'location',
+          'project', 'avLocation', 'firstConfirmedBy', 'secondConfirmedBy',
+          'remark', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'slNo', 'company', 'fleetNo', 'unitNumber', 'regNo',
+          'serialNumber', 'description', 'category', 'equipmentType',
+          'equipmentStatus', 'branchPlant', 'businessUnit', 'location',
+          'project', 'avLocation', 'firstConfirmedBy', 'secondConfirmedBy',
+          'remark', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == ownerId
+        && data.id == unitId
+        && isValidId(data.id)
+        && isValidNum(data.slNo, 0, 1000000)
+        && hasValidStr(data, 'company', 150)
+        && hasOptStr(data, 'fleetNo', 60)
+        && hasValidStr(data, 'unitNumber', 60)
+        && hasValidStr(data, 'regNo', 60)
+        && hasValidStr(data, 'serialNumber', 100)
+        && hasValidStr(data, 'description', 240)
+        && data.category in [
+          'STATIC EQUIPMENT',
+          'LIGHT VEHICLE',
+          'HEAVY VEHICLE',
+          'MOBILE EARTH MOVING EQUIPMENT',
+          'EARTH MOVING EQUIPMENT'
+        ]
+        && hasValidStr(data, 'equipmentType', 60)
+        && hasValidStr(data, 'equipmentStatus', 60)
+        && hasValidStr(data, 'branchPlant', 60)
+        && hasValidStr(data, 'businessUnit', 80)
+        && hasValidStr(data, 'location', 120)
+        && hasValidStr(data, 'project', 120)
+        && hasValidStr(data, 'avLocation', 120)
+        && hasValidStr(data, 'firstConfirmedBy', 100)
+        && hasValidStr(data, 'secondConfirmedBy', 100)
+        && hasValidStr(data, 'remark', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDocsMap(docsMap) {
+      return docsMap is map
+        && docsMap.size() <= 20
+        && docsMap.keys().hasOnly([
+          'ROP',
+          'RAS',
+          'VOC',
+          'DFMS',
+          'TP',
+          'Load Test',
+          'WIRE ROPE',
+          'HAND RAIL MPI',
+          'MPI',
+          'IVMS',
+          'Technical Specifcation',
+          'Civil Defance',
+          'Relife Value',
+          'SPEED LIMITER',
+          'Center of Gravity'
+        ]);
+    }
+
+    function isValidDocumentRecord(data, ownerId, docId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'slNo', 'company', 'unitNumber', 'regNo',
+          'description', 'docs', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'slNo', 'branch', 'company', 'unitNumber', 'regNo',
+          'description', 'make', 'hireSub', 'category', 'model',
+          'ivmsInstalledBy', 'dfmsInstalledBy2', 'mobDate', 'docs',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == ownerId
+        && data.id == docId
+        && isValidId(data.id)
+        && isValidNum(data.slNo, 0, 1000000)
+        && hasOptStr(data, 'branch', 60)
+        && hasValidStr(data, 'company', 150)
+        && hasValidStr(data, 'unitNumber', 60)
+        && hasValidStr(data, 'regNo', 60)
+        && hasValidStr(data, 'description', 240)
+        && hasOptStr(data, 'make', 80)
+        && hasOptStr(data, 'hireSub', 60)
+        && hasOptStr(data, 'category', 80)
+        && hasOptStr(data, 'model', 80)
+        && hasOptStr(data, 'ivmsInstalledBy', 100)
+        && hasOptStr(data, 'dfmsInstalledBy2', 100)
+        && hasOptStr(data, 'mobDate', 40)
+        && isValidDocsMap(data.docs)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPMServiceRecord(data, ownerId, pmId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'slNo', 'unitNumber', 'description',
+          'equipmentStatus', 'avLocation', 'secondConfirmedBy',
+          'lastPmDate', 'nextPmDate', 'nextPmType', 'status',
+          'remark', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'slNo', 'branch', 'unitNumber', 'description',
+          'equipmentStatus', 'avLocation', 'secondConfirmedBy',
+          'lastPmDate', 'nextPmDate', 'nextPmType', 'status',
+          'remark', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == ownerId
+        && data.id == pmId
+        && isValidId(data.id)
+        && isValidNum(data.slNo, 0, 1000000)
+        && hasOptStr(data, 'branch', 60)
+        && hasValidStr(data, 'unitNumber', 60)
+        && hasValidStr(data, 'description', 240)
+        && hasValidStr(data, 'equipmentStatus', 60)
+        && hasValidStr(data, 'avLocation', 120)
+        && hasValidStr(data, 'secondConfirmedBy', 100)
+        && hasValidStr(data, 'lastPmDate', 40)
+        && hasValidStr(data, 'nextPmDate', 40)
+        && hasValidStr(data, 'nextPmType', 80)
+        && data.status in ['PENDING', 'COMPLETED']
+        && hasValidStr(data, 'remark', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBreakdownRecord(data, ownerId, bdId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'srNo', 'fleetCode', 'makeModel',
+          'repairType', 'repairDescription', 'dateBD', 'dateIn',
+          'repairLocation', 'branchPlant', 'status', 'remarks',
+          'bdClosedDate', 'normalBreakdownDays', 'demobBDDays',
+          'totalBreakdownDays', 'brNumber', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'srNo', 'fleetCode', 'makeModel',
+          'repairType', 'repairDescription', 'dateBD', 'dateIn',
+          'repairLocation', 'byVendorWs', 'branchPlant', 'status', 'remarks',
+          'bdClosedDate', 'normalBreakdownDays', 'demobBDDays',
+          'totalBreakdownDays', 'brNumber', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == ownerId
+        && data.id == bdId
+        && isValidId(data.id)
+        && isValidNum(data.srNo, 0, 1000000)
+        && hasValidStr(data, 'fleetCode', 60)
+        && hasValidStr(data, 'makeModel', 200)
+        && data.repairType in ['MIN', 'MJR', 'Accident']
+        && hasValidStr(data, 'repairDescription', 500)
+        && hasValidStr(data, 'dateBD', 40)
+        && hasValidStr(data, 'dateIn', 40)
+        && hasValidStr(data, 'repairLocation', 120)
+        && hasOptStr(data, 'byVendorWs', 120)
+        && hasValidStr(data, 'branchPlant', 60)
+        && data.status in ['UP', 'WC']
+        && hasValidStr(data, 'remarks', 500)
+        && hasValidStr(data, 'bdClosedDate', 40)
+        && isValidNum(data.normalBreakdownDays, 0, 100000)
+        && isValidNum(data.demobBDDays, 0, 100000)
+        && isValidNum(data.totalBreakdownDays, 0, 200000)
+        && hasValidStr(data, 'brNumber', 80)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Private User Profile (PII Isolation) ----
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'email', 'displayName', 'photoURL', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // ---- Fleet Workspace Root ----
+    match /workspaces/{ownerId} {
+      allow get: if isVerifiedOwner(ownerId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(ownerId)
+        && isValidWorkspaceMeta(incoming(), ownerId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(ownerId)
+        && isValidWorkspaceMeta(incoming(), ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'sourceFileName',
+          'lastImportedAt',
+          'pmSyncDisabled',
+          'suppressedPmUnits',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+
+      // ---- Master Fleet Units ----
+      match /masterUnits/{unitId} {
+        allow get: if isVerifiedOwner(ownerId) && isValidId(unitId);
+        allow list: if isVerifiedOwner(ownerId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(ownerId)
+          && isValidId(unitId)
+          && isValidMasterUnit(incoming(), ownerId, unitId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && workspaceExists(ownerId);
+        allow update: if isVerifiedOwner(ownerId)
+          && isValidId(unitId)
+          && isValidMasterUnit(incoming(), ownerId, unitId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'slNo', 'company', 'fleetNo', 'unitNumber', 'regNo',
+            'serialNumber', 'description', 'category', 'equipmentType',
+            'equipmentStatus', 'branchPlant', 'businessUnit', 'location',
+            'project', 'avLocation', 'firstConfirmedBy', 'secondConfirmedBy',
+            'remark', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(ownerId) && isValidId(unitId);
+      }
+
+      // ---- Document Register Records ----
+      match /documentRecords/{docId} {
+        allow get: if isVerifiedOwner(ownerId) && isValidId(docId);
+        allow list: if isVerifiedOwner(ownerId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(ownerId)
+          && isValidId(docId)
+          && isValidDocumentRecord(incoming(), ownerId, docId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && workspaceExists(ownerId);
+        allow update: if isVerifiedOwner(ownerId)
+          && isValidId(docId)
+          && isValidDocumentRecord(incoming(), ownerId, docId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'slNo', 'branch', 'company', 'unitNumber', 'regNo',
+            'description', 'make', 'hireSub', 'category', 'model',
+            'ivmsInstalledBy', 'dfmsInstalledBy2', 'mobDate', 'docs',
+            'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(ownerId) && isValidId(docId);
+      }
+
+      // ---- PM Service Schedule Records ----
+      match /pmServices/{pmId} {
+        allow get: if isVerifiedOwner(ownerId) && isValidId(pmId);
+        allow list: if isVerifiedOwner(ownerId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(ownerId)
+          && isValidId(pmId)
+          && isValidPMServiceRecord(incoming(), ownerId, pmId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && workspaceExists(ownerId);
+        allow update: if isVerifiedOwner(ownerId)
+          && isValidId(pmId)
+          && isValidPMServiceRecord(incoming(), ownerId, pmId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'slNo', 'branch', 'unitNumber', 'description',
+            'equipmentStatus', 'avLocation', 'secondConfirmedBy',
+            'lastPmDate', 'nextPmDate', 'nextPmType', 'status',
+            'remark', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(ownerId) && isValidId(pmId);
+      }
+
+      // ---- Daily Breakdown Tracker Tickets ----
+      match /breakdowns/{bdId} {
+        allow get: if isVerifiedOwner(ownerId) && isValidId(bdId);
+        allow list: if isVerifiedOwner(ownerId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(ownerId)
+          && isValidId(bdId)
+          && isValidBreakdownRecord(incoming(), ownerId, bdId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && workspaceExists(ownerId);
+        allow update: if isVerifiedOwner(ownerId)
+          && isValidId(bdId)
+          && isValidBreakdownRecord(incoming(), ownerId, bdId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'srNo', 'fleetCode', 'makeModel', 'repairType',
+            'repairDescription', 'dateBD', 'dateIn', 'repairLocation',
+            'byVendorWs', 'branchPlant', 'status', 'remarks',
+            'bdClosedDate', 'normalBreakdownDays', 'demobBDDays',
+            'totalBreakdownDays', 'brNumber', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(ownerId) && isValidId(bdId);
+      }
+    }
+  }
+}

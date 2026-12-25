@@ -48,6 +48,7 @@ interface DocumentRegisterEditorProps {
     docType?: DocumentType;
     nonce: number;
   } | null;
+  isUnlocked: boolean;
   onClearHighlight: () => void;
   onUpdateDocumentDate: (
     docId: string,
@@ -266,6 +267,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
   filters,
   alertFilter,
   highlightedTarget,
+  isUnlocked,
   onClearHighlight,
   onUpdateDocumentDate,
   onUpdateDocumentRecord,
@@ -597,6 +599,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
     mode: 'date' | 'mobDate',
     docType?: DocumentType
   ) => {
+    if (!isUnlocked) return;
     const iso = parseFleetDate(currentVal);
     setEditingCell({ docId, colKey, mode, docType });
     setEditValue(iso || '');
@@ -608,6 +611,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
     colKey: EditableTextField,
     currentVal: string
   ) => {
+    if (!isUnlocked) return;
     setEditingCell({
       docId,
       colKey,
@@ -857,12 +861,15 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             Showing <span className="font-mono-tabular font-semibold text-slate-700">{filteredRows.length}</span> of{' '}
-            <span className="font-mono-tabular font-semibold text-slate-700">{enriched.length}</span> units · Use column header filter arrows to sort/filter, or use Edit / Delete actions on any row.
+            <span className="font-mono-tabular font-semibold text-slate-700">{enriched.length}</span> units ·{' '}
+            {isUnlocked
+              ? 'Use column header filter arrows to sort/filter, or use Edit / Delete actions on any row.'
+              : 'Use column header filter arrows to sort/filter.'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {selectedIds.length > 0 && (
+          {isUnlocked && selectedIds.length > 0 && (
             <div className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-[#FFFBEB] border border-[#FFC000]">
               <span className="text-xs font-bold text-slate-900 font-mono-tabular">
                 {selectedIds.length} selected
@@ -900,37 +907,41 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
               </span>
             </button>
           )}
-          <input
-            ref={docImportInputRef}
-            type="file"
-            accept=".xlsx,.xls,.csv"
-            multiple
-            onChange={(e) => {
-              const files = e.target.files ? Array.from(e.target.files) : [];
-              if (files.length > 0) {
-                onImportDocuments(files);
-                e.target.value = '';
-              }
-            }}
-            className="hidden"
-            aria-label="Import Document Register Excel or CSV files"
-          />
-          <button
-            type="button"
-            onClick={() => docImportInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 rounded-md transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <Upload className="w-3.5 h-3.5 text-slate-700" aria-hidden="true" />
-            <span>Import Documents (.xlsx/.csv)</span>
-          </button>
-          <button
-            type="button"
-            onClick={openAddModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#FFC000] hover:bg-[#E6AD00] text-slate-950 border-b-2 border-[#B38600] rounded-md transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>Add Unit Row</span>
-          </button>
+          {isUnlocked && (
+            <>
+              <input
+                ref={docImportInputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                multiple
+                onChange={(e) => {
+                  const files = e.target.files ? Array.from(e.target.files) : [];
+                  if (files.length > 0) {
+                    onImportDocuments(files);
+                    e.target.value = '';
+                  }
+                }}
+                className="hidden"
+                aria-label="Import Document Register Excel or CSV files"
+              />
+              <button
+                type="button"
+                onClick={() => docImportInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5 text-slate-700" aria-hidden="true" />
+                <span>Import Documents (.xlsx/.csv)</span>
+              </button>
+              <button
+                type="button"
+                onClick={openAddModal}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#FFC000] hover:bg-[#E6AD00] text-slate-950 border-b-2 border-[#B38600] rounded-md transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                <span>Add Unit Row</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -939,18 +950,20 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
           <table className="w-max min-w-full text-[11px] border-collapse">
             <thead className="sticky top-0 z-20 bg-[#FFC000] text-slate-950 border-b-2 border-[#C79200]">
               <tr>
-                <th className="sticky top-0 left-0 z-30 bg-[#FFC000] py-2 px-2.5 w-10 text-center border-r border-slate-900/15 select-none">
-                  <label className="inline-flex items-center justify-center gap-1 cursor-pointer" title="Select all visible rows">
-                    <input
-                      ref={selectAllRef}
-                      type="checkbox"
-                      checked={allVisibleSelected}
-                      onChange={toggleSelectAllVisible}
-                      aria-label="Select all visible rows"
-                      className="w-3.5 h-3.5 rounded border-slate-700 text-slate-950 accent-slate-950 cursor-pointer"
-                    />
+                {isUnlocked && (
+                  <th className="sticky top-0 left-0 z-30 bg-[#FFC000] py-2 px-2.5 w-10 text-center border-r border-slate-900/15 select-none">
+                    <label className="inline-flex items-center justify-center gap-1 cursor-pointer" title="Select all visible rows">
+                      <input
+                        ref={selectAllRef}
+                        type="checkbox"
+                        checked={allVisibleSelected}
+                        onChange={toggleSelectAllVisible}
+                        aria-label="Select all visible rows"
+                        className="w-3.5 h-3.5 rounded border-slate-700 text-slate-950 accent-slate-950 cursor-pointer"
+                      />
                   </label>
                 </th>
+                )}
                 {REGISTER_COLUMNS.map((col, colIdx) => {
                   const cf = columnFilters[col.key];
                   const isFiltered = Boolean(
@@ -1208,16 +1221,18 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                     </th>
                   );
                 })}
-                <th className="sticky top-0 right-0 z-30 bg-[#FFC000] py-2 px-2.5 min-w-[84px] text-center font-semibold whitespace-nowrap border-l border-slate-900/15 shadow-[-2px_0_4px_-2px_rgba(0,0,0,0.12)] select-none">
-                  ACTION
-                </th>
+                {isUnlocked && (
+                  <th className="sticky top-0 right-0 z-30 bg-[#FFC000] py-2 px-2.5 min-w-[84px] text-center font-semibold whitespace-nowrap border-l border-slate-900/15 shadow-[-2px_0_4px_-2px_rgba(0,0,0,0.12)] select-none">
+                    ACTION
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
               {filteredRows.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={REGISTER_COLUMNS.length + 2}
+                    colSpan={REGISTER_COLUMNS.length + (isUnlocked ? 2 : 0)}
                     className="py-12 text-center text-sm text-slate-500"
                   >
                     No document records match your active filters.
@@ -1227,7 +1242,7 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                 filteredRows.map((u, rowIdx) => {
                   const rec = u.docRecord;
                   const isHighlighted = highlightedUnitId === rec.id;
-                  const isSelected = selectedIdSet.has(rec.id);
+                  const isSelected = isUnlocked && selectedIdSet.has(rec.id);
                   const stickyCellBg = isHighlighted
                     ? 'bg-[#E0F2FE]'
                     : isSelected
@@ -1248,17 +1263,19 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                             : 'hover:bg-[#F4F7FA]'
                       }`}
                     >
-                      <td
-                        className={`sticky left-0 z-10 py-1.5 px-2.5 text-center border-r border-slate-100 ${stickyCellBg}`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => toggleSelectRow(rec.id)}
-                          aria-label={`Select unit ${rec.unitNumber !== 'NIL' ? rec.unitNumber : rec.regNo}`}
-                          className="w-3.5 h-3.5 rounded border-slate-300 text-[#0284C7] accent-[#0284C7] cursor-pointer"
-                        />
-                      </td>
+                      {isUnlocked && (
+                        <td
+                          className={`sticky left-0 z-10 py-1.5 px-2.5 text-center border-r border-slate-100 ${stickyCellBg}`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleSelectRow(rec.id)}
+                            aria-label={`Select unit ${rec.unitNumber !== 'NIL' ? rec.unitNumber : rec.regNo}`}
+                            className="w-3.5 h-3.5 rounded border-slate-300 text-[#0284C7] accent-[#0284C7] cursor-pointer"
+                          />
+                        </td>
+                      )}
                       {REGISTER_COLUMNS.map((col, colIdx) => {
                         const anchorRight = colIdx >= REGISTER_COLUMNS.length - 5;
 
@@ -1286,8 +1303,16 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                               onClick={() => {
                                 if (!isEditing) startTextEdit(rec.id, col.key, val);
                               }}
-                              title={`${col.label}: ${val} — Click to edit`}
-                              className={`relative py-1.5 px-2 border-l border-slate-100 cursor-pointer whitespace-nowrap max-w-[260px] truncate hover:ring-1 hover:ring-inset hover:ring-[#0096D1] ${
+                              title={
+                                isUnlocked
+                                  ? `${col.label}: ${val} — Click to edit`
+                                  : `${col.label}: ${val}`
+                              }
+                              className={`relative py-1.5 px-2 border-l border-slate-100 whitespace-nowrap max-w-[260px] truncate ${
+                                isUnlocked
+                                  ? 'cursor-pointer hover:ring-1 hover:ring-inset hover:ring-[#0096D1]'
+                                  : ''
+                              } ${
                                 col.align === 'center' ? 'text-center' : 'text-left'
                               } ${col.mono ? 'font-mono-tabular' : ''} ${
                                 isPlaceholder
@@ -1365,11 +1390,19 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                                 }
                               }}
                               title={
-                                hasDate
-                                  ? `MOB DATE: ${formatDisplayDate(raw)} — Click to edit`
-                                  : 'Click to set Mobilization Date'
+                                isUnlocked
+                                  ? hasDate
+                                    ? `MOB DATE: ${formatDisplayDate(raw)} — Click to edit`
+                                    : 'Click to set Mobilization Date'
+                                  : hasDate
+                                    ? `MOB DATE: ${formatDisplayDate(raw)}`
+                                    : 'MOB DATE'
                               }
-                              className={`relative py-1.5 px-2 text-center font-mono-tabular whitespace-nowrap border-l border-slate-100 cursor-pointer transition-colors hover:ring-1 hover:ring-inset hover:ring-[#0096D1] ${
+                              className={`relative py-1.5 px-2 text-center font-mono-tabular whitespace-nowrap border-l border-slate-100 transition-colors ${
+                                isUnlocked
+                                  ? 'cursor-pointer hover:ring-1 hover:ring-inset hover:ring-[#0096D1]'
+                                  : ''
+                              } ${
                                 hasDate ? 'text-slate-800 font-medium' : 'text-slate-400'
                               }`}
                             >
@@ -1449,11 +1482,19 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                               }
                             }}
                             title={
-                              bucket
-                                ? `${col.label}: ${formatDisplayDate(raw)} — Click to edit`
-                                : `${col.label}: Click to edit expiry date`
+                              isUnlocked
+                                ? bucket
+                                  ? `${col.label}: ${formatDisplayDate(raw)} — Click to edit`
+                                  : `${col.label}: Click to edit expiry date`
+                                : bucket
+                                  ? `${col.label}: ${formatDisplayDate(raw)}`
+                                  : col.label
                             }
-                            className={`relative py-1.5 px-1.5 text-center font-mono-tabular whitespace-nowrap border-l border-slate-100 cursor-pointer transition-colors hover:ring-1 hover:ring-inset hover:ring-[#0096D1] ${
+                            className={`relative py-1.5 px-1.5 text-center font-mono-tabular whitespace-nowrap border-l border-slate-100 transition-colors ${
+                              isUnlocked
+                                ? 'cursor-pointer hover:ring-1 hover:ring-inset hover:ring-[#0096D1]'
+                                : ''
+                            } ${
                               isMatchedTargetCell
                                 ? 'ring-2 ring-inset ring-[#FFC000] bg-[#FFFBEB] text-slate-900 font-bold'
                                 : badge
@@ -1518,30 +1559,32 @@ export const DocumentRegisterEditor: React.FC<DocumentRegisterEditorProps> = ({
                           </td>
                         );
                       })}
-                      <td
-                        className={`sticky right-0 z-10 py-1 px-2 text-center whitespace-nowrap border-l border-slate-200 shadow-[-2px_0_4px_-2px_rgba(0,0,0,0.08)] ${stickyCellBg}`}
-                      >
-                        <div className="inline-flex items-center justify-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(u)}
-                            title="Edit row"
-                            aria-label={`Edit ${rec.unitNumber !== 'NIL' ? rec.unitNumber : rec.regNo}`}
-                            className="p-1.5 rounded text-[#0284C7] hover:bg-[#E0F2FE] hover:text-[#0369A1] transition-colors cursor-pointer"
-                          >
-                            <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => requestDeleteSingle(rec)}
-                            title="Delete row"
-                            aria-label={`Delete ${rec.unitNumber !== 'NIL' ? rec.unitNumber : rec.regNo}`}
-                            className="p-1.5 rounded text-red-600 hover:bg-red-50 hover:text-red-700 transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          </button>
-                        </div>
-                      </td>
+                      {isUnlocked && (
+                        <td
+                          className={`sticky right-0 z-10 py-1 px-2 text-center whitespace-nowrap border-l border-slate-200 shadow-[-2px_0_4px_-2px_rgba(0,0,0,0.08)] ${stickyCellBg}`}
+                        >
+                          <div className="inline-flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(u)}
+                              title="Edit row"
+                              aria-label={`Edit ${rec.unitNumber !== 'NIL' ? rec.unitNumber : rec.regNo}`}
+                              className="p-1.5 rounded text-[#0284C7] hover:bg-[#E0F2FE] hover:text-[#0369A1] transition-colors cursor-pointer"
+                            >
+                              <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => requestDeleteSingle(rec)}
+                              title="Delete row"
+                              aria-label={`Delete ${rec.unitNumber !== 'NIL' ? rec.unitNumber : rec.regNo}`}
+                              className="p-1.5 rounded text-red-600 hover:bg-red-50 hover:text-red-700 transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })

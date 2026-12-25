@@ -10,6 +10,20 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        // Prevents vite-plugin-pwa's dev-ready HMR ping from crashing @vite/client
+        // when HMR is disabled. Service worker registration is handled directly
+        // by virtual:pwa-register in src/main.tsx.
+        name: 'pwa-dev-hmr-guard',
+        apply: 'serve',
+        enforce: 'pre',
+        load(id) {
+          if (id === '\0/@vite-plugin-pwa/pwa-entry-point-loaded') {
+            return 'export default function registerDevSW() {}';
+          }
+          return null;
+        },
+      },
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [

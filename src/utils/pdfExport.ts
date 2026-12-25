@@ -401,6 +401,7 @@ export interface BreakdownPdfRow {
   dateBD: string;
   dateIn: string;
   repairLocation: string;
+  byVendorWs?: string;
   status: string;
   bdClosedDate: string;
   days: number;
@@ -472,6 +473,7 @@ export function exportBreakdownPdf(
     r.dateBD ? formatCompactDate(r.dateBD) : '—',
     r.dateIn ? formatCompactDate(r.dateIn) : '—',
     r.repairLocation || '—',
+    r.byVendorWs || '—',
     r.status || 'UP',
     r.bdClosedDate ? formatCompactDate(r.bdClosedDate) : '—',
     String(r.days),
@@ -491,6 +493,7 @@ export function exportBreakdownPdf(
         'Date B/D',
         'Date In',
         'Location',
+        'By Vendor WS',
         'Status',
         'Closed Date',
         'Days',
@@ -504,7 +507,7 @@ export function exportBreakdownPdf(
             [
               {
                 content: 'No breakdown tickets match the selected filters.',
-                colSpan: 12,
+                colSpan: 13,
                 styles: { halign: 'center', textColor: [100, 116, 139] },
               },
             ],
@@ -530,18 +533,19 @@ export function exportBreakdownPdf(
       fillColor: [248, 250, 252],
     },
     columnStyles: {
-      0: { cellWidth: 10, halign: 'center' },
-      1: { cellWidth: 20, fontStyle: 'bold' },
-      2: { cellWidth: 41 },
-      3: { cellWidth: 13, halign: 'center', fontStyle: 'bold' },
-      4: { cellWidth: 57 },
-      5: { cellWidth: 21, halign: 'center' },
-      6: { cellWidth: 21, halign: 'center' },
-      7: { cellWidth: 21 },
-      8: { cellWidth: 15, halign: 'center', fontStyle: 'bold' },
-      9: { cellWidth: 21, halign: 'center' },
-      10: { cellWidth: 13, halign: 'right', fontStyle: 'bold' },
-      11: { cellWidth: 20 },
+      0: { cellWidth: 9, halign: 'center' },
+      1: { cellWidth: 19, fontStyle: 'bold' },
+      2: { cellWidth: 36 },
+      3: { cellWidth: 12, halign: 'center', fontStyle: 'bold' },
+      4: { cellWidth: 50 },
+      5: { cellWidth: 20, halign: 'center' },
+      6: { cellWidth: 20, halign: 'center' },
+      7: { cellWidth: 19 },
+      8: { cellWidth: 22 },
+      9: { cellWidth: 14, halign: 'center', fontStyle: 'bold' },
+      10: { cellWidth: 20, halign: 'center' },
+      11: { cellWidth: 12, halign: 'right', fontStyle: 'bold' },
+      12: { cellWidth: 20 },
     },
     didParseCell(data) {
       if (data.section !== 'body' || rows.length === 0) return;
@@ -552,7 +556,7 @@ export function exportBreakdownPdf(
         data.cell.styles.fillColor = [239, 255, 246]; // #EFFFF6
       }
 
-      if (data.column.index === 8) {
+      if (data.column.index === 9) {
         if (src.status === 'WC') {
           data.cell.styles.textColor = [22, 163, 74];
           data.cell.styles.fillColor = [240, 253, 244];

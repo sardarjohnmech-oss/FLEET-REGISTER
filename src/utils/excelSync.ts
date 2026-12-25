@@ -661,6 +661,14 @@ export function parseExcelWorkbookForMerge(
       const repairLocationRaw = cleanOptionalText(
         getCellByAliases(row, colMap, ['Repair Location'])
       );
+      const byVendorWsRaw = cleanOptionalText(
+        getCellByAliases(row, colMap, [
+          'By Vendor WS',
+          'Vendor WS',
+          'By Vendor',
+          'Vendor Workshop',
+        ])
+      );
       const branchPlantRaw = sanitizeBranchValue(
         cleanOptionalText(
           getCellByAliases(row, colMap, ['Branch Plant', 'Branch', 'BRANCH'])
@@ -693,6 +701,7 @@ export function parseExcelWorkbookForMerge(
       if (dateBD) providedFields.add('dateBD');
       if (dateIn) providedFields.add('dateIn');
       if (repairLocationRaw) providedFields.add('repairLocation');
+      if (byVendorWsRaw) providedFields.add('byVendorWs');
       if (branchPlantRaw) providedFields.add('branchPlant');
       if (rawStatus === 'WC' || rawStatus === 'UP') providedFields.add('status');
       if (remarksRaw) providedFields.add('remarks');
@@ -713,6 +722,7 @@ export function parseExcelWorkbookForMerge(
           dateBD,
           dateIn,
           repairLocation: repairLocationRaw,
+          byVendorWs: byVendorWsRaw,
           branchPlant: branchPlantRaw,
           status,
           remarks: remarksRaw,
@@ -878,6 +888,7 @@ export function exportFullWorkbook(data: FleetWorkbookData): void {
       'Date B/D': b.dateBD ? formatDisplayDate(b.dateBD) : '',
       'Date In': b.dateIn ? formatDisplayDate(b.dateIn) : '',
       'Repair Location': b.repairLocation,
+      'By Vendor WS': b.byVendorWs || '',
       'Branch Plant': b.branchPlant,
       Status: b.status,
       Remarks: b.remarks,
@@ -998,6 +1009,7 @@ export function exportBreakdownWorkbook(
     'Date B/D': b.dateBD ? formatDisplayDate(b.dateBD) : '',
     'Date In': b.dateIn ? formatDisplayDate(b.dateIn) : '',
     Location: b.repairLocation,
+    'By Vendor WS': b.byVendorWs || '',
     Branch: b.branchPlant || '',
     Status: b.status,
     'Closed Date': b.bdClosedDate ? formatDisplayDate(b.bdClosedDate) : '',
